@@ -1,22 +1,60 @@
+"use client";
+
 import React, { FC } from "react";
 import Image from "next/image";
-import avatarDefault from "../../../../public/avatar.webp";
-import { RiLockPasswordLine } from "react-icons/ri";
-import { SiCoursera } from "react-icons/si";
-import { AiOutlineLogout } from "react-icons/ai";
-import { MdOutlineAdminPanelSettings } from "react-icons/md";
 import Link from "next/link";
+import {
+  ArrowUpRight,
+  BookOpen,
+  KeyRound,
+  LogOut,
+  Shield,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
+import avatarDefault from "../../../../public/avatar.webp";
 
 type Props = {
   user: any;
   active: number;
   avatar: string | null;
   setActive: (active: number) => void;
-  logoutHandler: any;
-  //   logoutHandler?: () => void;
+  logoutHandler?: () => void;
 };
 
-// const SideBarProfile = ({ user, active, avatar, setActive, logoutHandler }: Props) => {
+interface NavItem {
+  id: number;
+  index: string;
+  label: string;
+  Icon: LucideIcon;
+}
+
+const ACCOUNT_ITEMS: NavItem[] = [
+  {
+    id: 2,
+    index: "02",
+    label: "Change Password",
+    Icon: KeyRound,
+  },
+  {
+    id: 3,
+    index: "03",
+    label: "My Courses",
+    Icon: BookOpen,
+  },
+];
+
+const ADMIN_LINKS = [{
+  id: 6,
+  label: "Admin Dashboard",
+  href: "/Admin/Dashboard",
+  Icon: ShieldCheck,
+}, {
+  id: 7,
+  label: "Super Admin Dashboard",
+  href: "/superadmin/Dashboard",
+  Icon: Shield,
+}];
 const SideBarProfile: FC<Props> = ({
   user,
   active,
@@ -24,146 +62,195 @@ const SideBarProfile: FC<Props> = ({
   setActive,
   logoutHandler,
 }) => {
+  // Supports both wrapped `{ user: { ... } }` (from Profile.tsx) and flat user objects
+  const currentUser = user?.user ?? user;
+  const avatarSrc =
+    (typeof currentUser?.avatar === "string"
+      ? currentUser.avatar
+      : currentUser?.avatar?.url) ||
+    avatar ||
+    avatarDefault;
+
+  const isAdmin = currentUser?.role === "admin";
+  const isProfileActive = active === 1;
+
   return (
-    <div className="w-full">
-      {/* User Profile Header */}
-      <div
-        className={`w-full flex items-center gap-3 px-3 sm:px-4 py-4 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 ${
-          active === 1
-            ? "bg-blue-50 dark:bg-blue-950/30"
-            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-        }`}
+    <nav
+      aria-label="Account navigation"
+      className="w-full bg-white dark:bg-[#14171C] text-zinc-900 dark:text-zinc-100"
+    >
+      {/* Profile Identity Trigger (Section 01) */}
+      <button
+        type="button"
+        aria-current={isProfileActive ? "true" : undefined}
         onClick={() => setActive(1)}
+        className={`w-full flex items-center gap-3 px-4 py-3.5 text-left relative transition-colors border-b border-zinc-300 dark:border-zinc-800 cursor-pointer group ${isProfileActive
+            ? "bg-emerald-50/75 dark:bg-emerald-950/30"
+            : "bg-white dark:bg-[#14171C] hover:bg-[#FAF9F6] dark:hover:bg-[#1A1E24]"
+          }`}
       >
-        <div className="relative flex-shrink-0">
-          <Image
-            src={user?.avatar || avatar || avatarDefault}
-            alt="User Avatar"
-            width={36}
-            height={36}
-            className="w-9 h-9 cursor-pointer rounded-full object-cover"
+        {isProfileActive && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-800 dark:bg-emerald-400"
           />
-          <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-white dark:border-slate-900"></div>
+        )}
+
+        <div className="relative shrink-0">
+          <Image
+            src={avatarSrc}
+            alt={
+              currentUser?.name
+                ? `${currentUser.name} avatar`
+                : "User avatar"
+            }
+            width={40}
+            height={40}
+            className="w-10 h-10 object-cover border border-zinc-300 dark:border-zinc-700 bg-[#F4F3EF] dark:bg-[#111318]"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-600 dark:bg-emerald-400 border-2 border-white dark:border-[#14171C]"
+          />
         </div>
+
         <div className="flex-1 min-w-0">
-          <h5 className="font-medium text-slate-900 dark:text-white text-sm truncate">
-            {user.user?.name || "Guest"}
-          </h5>
-          <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-            My Account
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-800 dark:text-emerald-400">
+              My Account
+            </span>
+            {isProfileActive && (
+              <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-800 dark:text-emerald-400 shrink-0">
+                Active
+              </span>
+            )}
+          </div>
+          <p
+            className={`mt-0.5 text-sm truncate ${isProfileActive
+                ? "font-semibold text-emerald-950 dark:text-emerald-100"
+                : "font-medium text-zinc-900 dark:text-zinc-100"
+              }`}
+          >
+            {currentUser?.name || "Guest"}
           </p>
         </div>
       </div>
 
+      {/* Primary Account Tabs */}
+      <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        {ACCOUNT_ITEMS.map(({ id, index, label, Icon }) => {
+          const isActive = active === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-current={isActive ? "true" : undefined}
+              onClick={() => setActive(id)}
+              className={`w-full flex items-center gap-3 px-4 py-3 text-left relative transition-colors cursor-pointer group ${isActive
+                  ? "bg-emerald-50/75 dark:bg-emerald-950/30"
+                  : "hover:bg-[#FAF9F6] dark:hover:bg-[#1A1E24]"
+                }`}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-800 dark:bg-emerald-400"
+                />
+              )}
 
+              <Icon
+                className={`w-4 h-4 shrink-0 transition-colors ${isActive
+                    ? "text-emerald-800 dark:text-emerald-400"
+                    : "text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-200"
+                  }`}
+              />
 
+              <span
+                className={`flex-1 min-w-0 text-sm truncate ${isActive
+                    ? "font-semibold text-emerald-950 dark:text-emerald-100"
+                    : "font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-950 dark:group-hover:text-white"
+                  }`}
+              >
+                {/* <span className="font-mono text-[11px] text-zinc-400 dark:text-zinc-500 mr-2">
+                  {index}
+                </span> */}
+                {label}
+              </span>
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-      {/* Navigation Items */}
-      <div className="py-2">
-        {/* Change Password */}
-        <div
-          className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer transition-colors ${
-            active === 2
-              ? "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400"
-              : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-          }`}
-          onClick={() => setActive(2)}
-        >
-          <RiLockPasswordLine size={20} className="flex-shrink-0" />
-          <h5 className="text-sm font-medium truncate">Change Password</h5>
-        </div>
-
-        {/* Admin Dashboard */}
-        {user.user?.role === "admin" && (
-          <Link
-            className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer transition-colors ${
-              active === 6
-                ? "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-            }`}
-            onClick={() => setActive(6)}
-            href="/Admin/Dashboard"
-          >
-            <MdOutlineAdminPanelSettings size={20} className="flex-shrink-0" />
-            <h5 className="text-sm font-medium truncate">Admin Dashboard</h5>
-          </Link>
-        )}
-        {/* Admin Dashboard */}
-        {user.user?.role === "admin" && (
-          <Link
-            className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer transition-colors ${
-              active === 7
-                ? "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-            }`}
-            onClick={() => setActive(7)}
-            href="/superadmin/Dashboard"
-          >
-            <MdOutlineAdminPanelSettings size={20} className="flex-shrink-0" />
-            <h5 className="text-sm font-medium truncate">
-              Super Admin Dashboard
-            </h5>
-          </Link>
-        )}
-
-        {/* Enrolled Courses */}
-        <div
-          className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer transition-colors ${
-            active === 3
-              ? "bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400"
-              : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-          }`}
-          onClick={() => setActive(3)}
-        >
-          <SiCoursera size={20} className="flex-shrink-0" />
-          <h5 className="text-sm font-medium truncate">My Courses</h5>
-        </div>
+              {isActive && (
+                <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-800 dark:text-emerald-400 shrink-0">
+                  Active
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
+      {/* Administration Section */}
+      {isAdmin && (
+        <div className="border-t border-zinc-300 dark:border-zinc-800">
+          <div className="bg-[#F4F3EF] dark:bg-[#111318] border-b border-zinc-200 dark:border-zinc-800 px-4 py-2">
+            <p className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+              Administration
+            </p>
+          </div>
+          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {ADMIN_LINKS.map(({ id, label, href, Icon }) => {
+              const isActive = active === id;
+              return (
+                <Link
+                  key={id}
+                  href={href}
+                  onClick={() => setActive(id)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`w-full flex items-center gap-3 px-4 py-3 relative transition-colors group ${isActive
+                      ? "bg-emerald-50/75 dark:bg-emerald-950/30"
+                      : "hover:bg-[#FAF9F6] dark:hover:bg-[#1A1E24]"
+                    }`}
+                >
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-0 bottom-0 w-1 bg-emerald-800 dark:bg-emerald-400"
+                    />
+                  )}
 
-      {/* Logout */}
-      <div className="border-t border-slate-200 dark:border-slate-800">
-        <div
-          className="w-full flex items-center gap-3 px-3 sm:px-4 py-3 cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-          onClick={() => logoutHandler()}
-        >
-          <AiOutlineLogout size={20} className="flex-shrink-0" />
-          <h5 className="text-sm font-medium truncate">Logout</h5>
+                  <Icon
+                    className={`w-4 h-4 shrink-0 transition-colors ${isActive
+                        ? "text-emerald-800 dark:text-emerald-400"
+                        : "text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-200"
+                      }`}
+                  />
+
+                  <span
+                    className={`flex-1 min-w-0 text-sm truncate ${isActive
+                        ? "font-semibold text-emerald-950 dark:text-emerald-100"
+                        : "font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-950 dark:group-hover:text-white"
+                      }`}
+                  >
+                    {label}
+                  </span>
+
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors" />
+                </Link>
+              );
+            })}
+          </div>
         </div>
+      )}
+
+      {/* Logout Action */}
+      <div className="border-t border-zinc-300 dark:border-zinc-800">
+        <button
+          type="button"
+          onClick={() => logoutHandler?.()}
+          className="w-full flex items-center gap-3 px-4 py-3 text-left text-red-700 dark:text-red-400 hover:bg-red-50/80 dark:hover:bg-red-950/30 transition-colors cursor-pointer group"
+        >
+          <LogOut className="w-4 h-4 shrink-0" />
+          <span className="text-sm font-medium truncate">Logout</span>
+        </button>
       </div>
-    </div>
+    </nav>
   );
 };
 

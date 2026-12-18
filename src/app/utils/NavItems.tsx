@@ -7,6 +7,10 @@ export const navItemsData = [
     url: "/",
   },
   {
+    name: "Dashboard",
+    url: "/Dashboard",
+  },
+  {
     name: "Courses",
     url: "/Courses",
   },
