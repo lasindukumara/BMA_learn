@@ -1,4 +1,20 @@
-import { styles } from "@/app/styles/style";
+"use client";
+
+import React, { FC, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import toast from "react-hot-toast";
+import { format } from "timeago.js";
+import { io, Socket } from "socket.io-client";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  BookOpen,
+  ExternalLink,
+  FileText,
+  MessageSquare,
+  Star,
+} from "lucide-react";
 import CoursePlayer from "@/app/utils/CoursePlayer";
 import Ratings from "@/app/utils/Ratings";
 import {
@@ -8,56 +24,176 @@ import {
   useAddReviewInCourseMutation,
   useGetCourseDetailsQuery,
 } from "@/redux/features/courses/coursesApi";
-import Image from "next/image";
-import React, { useEffect, useState } from "react";
-import toast from "react-hot-toast";
-import {
-  AiFillStar,
-  AiOutlineArrowLeft,
-  AiOutlineArrowRight,
-  AiOutlineStar,
-} from "react-icons/ai";
-import { BiMessage } from "react-icons/bi";
-import { VscVerifiedFilled } from "react-icons/vsc";
-import { format } from "timeago.js";
-import { io } from "socket.io-client";
-import { FiExternalLink, FiFileText } from "react-icons/fi";
 
 const ENDPOINT = process.env.NEXT_PUBLIC_SOCKET_SERVER_URL || "";
-const socket = io(ENDPOINT, { transports: ["websocket"] });
+const socket: Socket | null =
+  typeof window !== "undefined" && ENDPOINT
+    ? io(ENDPOINT, { transports: ["websocket"] })
+    : null;
+
+interface UserSummary {
+  _id?: string;
+  name?: string;
+  role?: string;
+  avatar?: {
+    url?: string;
+  };
+}
+
+interface LessonLink {
+  title?: string;
+  url: string;
+}
+
+interface QuestionReplyItem {
+  _id?: string;
+  user?: UserSummary;
+  answer?: string;
+  createdAt?: string;
+}
+
+interface QuestionItem {
+  _id: string;
+  user?: UserSummary;
+  question?: string;
+  questionReplies?: QuestionReplyItem[];
+  createdAt?: string;
+}
+
+interface LessonItem {
+  _id?: string;
+  title?: string;
+  description?: string;
+  videoUrl?: string;
+  videoSection?: string;
+  links?: LessonLink[];
+  questions?: QuestionItem[];
+}
+
+interface ReviewReplyItem {
+  _id?: string;
+  user?: UserSummary;
+  comment?: string;
+  createdAt?: string;
+}
+
+interface ReviewItem {
+  _id: string;
+  user?: UserSummary;
+  rating: number;
+  comment?: string;
+  commentReplies?: ReviewReplyItem[];
+  createdAt?: string;
+}
 
 type Props = {
-  data: any;
+  data: LessonItem[];
   id: string;
   activeVideo: number;
   setActiveVideo: (activeVideo: number) => void;
-  user: any;
-  refetch: any;
+  user: UserSummary;
+  refetch: () => void;
 };
 
-const TABS = ["Overview", "Resources", "Q&A", "Reviews"];
+const TABS = ["Overview", "Resources", "Q&A", "Reviews"] as const;
 
-const CourseContentMedia = ({
-  data,
+const padIndex = (index: number): string => String(index + 1).padStart(2, "0");
+
+const formatRelativeTime = (date?: string): string => {
+  if (!date) return "";
+  try {
+    return format(date);
+  } catch {
+    return "";
+  }
+};
+
+const getErrorMessage = (err: unknown): string => {
+  if (
+    err &&
+    typeof err === "object" &&
+    "data" in err &&
+    err.data &&
+    typeof err.data === "object" &&
+    "message" in err.data &&
+    typeof (err.data as { message?: unknown }).message === "string"
+  ) {
+    return (err.data as { message: string }).message;
+  }
+  return "Something went wrong. Please try again.";
+};
+
+const getInitials = (name?: string): string => {
+  if (!name?.trim()) return "NA";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+};
+
+const UserAvatar: FC<{
+  url?: string;
+  name?: string;
+  size?: "sm" | "md";
+}> = ({ url, name, size = "md" }) => {
+  const dimensionClass = size === "sm" ? "w-8 h-8" : "w-10 h-10";
+  const pxSize = size === "sm" ? 32 : 40;
+
+  if (url) {
+    return (
+      <Image
+        src={url}
+        width={pxSize}
+        height={pxSize}
+        alt={name ? `${name} avatar` : "User avatar"}
+        className={`${dimensionClass} object-cover border border-zinc-300 dark:border-zinc-700 bg-[#F4F3EF] dark:bg-[#111318] shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <div
+      aria-label={name ? `${name} initials` : "User initials"}
+      className={`${dimensionClass} border border-zinc-300 dark:border-zinc-700 bg-[#F4F3EF] dark:bg-[#111318] text-zinc-700 dark:text-zinc-300 font-mono text-[11px] font-semibold flex items-center justify-center shrink-0`}
+    >
+      {getInitials(name)}
+    </div>
+  );
+};
+
+const CourseContentMedia: FC<Props> = ({
+  data = [],
   id,
   activeVideo,
   setActiveVideo,
   user,
   refetch,
-}: Props) => {
+}) => {
   const [activeBar, setActiveBar] = useState(0);
   const [question, setQuestion] = useState("");
   const [review, setReview] = useState("");
   const [rating, setRating] = useState(0);
-  const [answer, setAnswer] = useState("");
-  const [questionId, setQuestionId] = useState("");
-  const [isReviewReply, setIsReviewReply] = useState(false);
+  const [answersByQuestion, setAnswersByQuestion] = useState<
+    Record<string, string>
+  >({});
+  const lastAnsweredQuestionIdRef = useRef<string | null>(null);
+
+  const [activeReplyReviewId, setActiveReplyReviewId] = useState<string | null>(
+    null
+  );
   const [reply, setReply] = useState("");
-  const [reviewId, setReviewId] = useState("");
+
+  const activeLesson = data?.[activeVideo];
+  const totalLessons = data.length;
+  const isFirstLesson = activeVideo <= 0;
+  const isLastLesson = totalLessons === 0 || activeVideo >= totalLessons - 1;
 
   const [
     addNewQuestion,
-    { isSuccess, error, isLoading: questionCreationLoading },
+    {
+      isSuccess: questionSuccess,
+      error: questionError,
+      isLoading: questionCreationLoading,
+    },
   ] = useAddNewQuestionMutation();
 
   const [
@@ -77,9 +213,10 @@ const CourseContentMedia = ({
       isLoading: reviewCreationLoading,
     },
   ] = useAddReviewInCourseMutation();
+
   const { data: courseData, refetch: courseRefetch } = useGetCourseDetailsQuery(
     id,
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true }
   );
 
   const [
@@ -90,679 +227,817 @@ const CourseContentMedia = ({
       isLoading: replyCreationLoading,
     },
   ] = useAddReplyInReviewMutation();
-  const course = courseData?.course;
-  const isReviewExists = data?.reviews?.find(
-    (item: any) => item.user._id === user._id,
+
+  const reviews: ReviewItem[] = useMemo(() => {
+    const raw = courseData?.course?.reviews;
+    return Array.isArray(raw) ? raw : [];
+  }, [courseData]);
+
+  const sortedReviews = useMemo(() => [...reviews].reverse(), [reviews]);
+
+  const averageRating = useMemo(() => {
+    if (reviews.length === 0) return "0.0";
+    const total = reviews.reduce(
+      (sum, item) => sum + (Number(item.rating) || 0),
+      0
+    );
+    return (total / reviews.length).toFixed(1);
+  }, [reviews]);
+
+  const isReviewExists = useMemo(
+    () =>
+      Boolean(user?._id) &&
+      reviews.some((item) => item?.user?._id === user._id),
+    [reviews, user?._id]
   );
 
-  const handleAnswerSubmit = () => {
-    if (!answer) {
-      toast.error("Answer text is required.");
+  const handleQuestionSubmit = () => {
+    const trimmed = question.trim();
+    if (!trimmed) {
+      toast.error("Question can't be empty.");
+      return;
+    }
+    if (!id) {
+      toast.error("Course ID is missing.");
+      return;
+    }
+    if (!activeLesson?._id) {
+      toast.error("Lesson ID is missing or video data is unavailable.");
       return;
     }
 
+    addNewQuestion({
+      question: trimmed,
+      courseId: id,
+      contentId: activeLesson._id,
+    });
+  };
+
+  const handleAnswerSubmit = (targetQuestionId: string) => {
+    const trimmed = (answersByQuestion[targetQuestionId] || "").trim();
+    if (!trimmed) {
+      toast.error("Answer text is required.");
+      return;
+    }
+    if (!id) {
+      toast.error("Course ID is missing.");
+      return;
+    }
+    if (!activeLesson?._id) {
+      toast.error("Content ID is missing or video data is unavailable.");
+      return;
+    }
+    if (!targetQuestionId) {
+      toast.error("Question ID is missing.");
+      return;
+    }
+
+    lastAnsweredQuestionIdRef.current = targetQuestionId;
+    addAnswerInQuestion({
+      answer: trimmed,
+      courseId: id,
+      contentId: activeLesson._id,
+      questionId: targetQuestionId,
+    });
+  };
+
+  const handleReviewSubmit = () => {
+    if (rating < 1) {
+      toast.error("Please select a star rating.");
+      return;
+    }
+    const trimmed = review.trim();
+    if (!trimmed) {
+      toast.error("Review can't be empty.");
+      return;
+    }
     if (!id) {
       toast.error("Course ID is missing.");
       return;
     }
 
-    if (!data?.[activeVideo]?._id) {
-      toast.error("Content ID is missing or video data is unavailable.");
-      return;
-    }
-
-    if (!questionId) {
-      toast.error("Question ID is missing.");
-      return;
-    }
-
-    addAnswerInQuestion({
-      answer,
-      courseId: id,
-      contentId: data[activeVideo]._id,
-      questionId: questionId,
-    });
-
-    console.log("Answer submitted.");
+    addReviewInCourse({ review: trimmed, rating, courseId: id });
   };
 
-  const handleQuestionSubmit = () => {
-    if (question.trim().length === 0) {
-      toast.error("Question can't be empty");
-      return;
-    }
-
-    if (!data[activeVideo]._id) {
-      toast.error("content ID is missing");
-      return;
-    }
-
-    if (!id) {
-      toast.error("course ID is missing");
-      return;
-    }
-
-    addNewQuestion({
-      question,
-      courseId: id,
-      contentId: data[activeVideo]._id,
-    });
-  };
-
-  useEffect(() => {
-    if (isSuccess) {
-      setQuestion("");
-      refetch();
-      toast.success("Question added successfully");
-      socket.emit("notification", {
-        title: "New Question Received",
-        message: `You have a new question in ${data[activeVideo].title}`,
-        userId: user._id,
-      });
-    }
-    if (answerSuccess) {
-      setAnswer("");
-      refetch();
-      toast.success("Answer added successfully");
-      if (user.role !== "admin") {
-        socket.emit("notification", {
-          title: "New Reply Received",
-          message: `You have a new question reply in ${data[activeVideo].title}`,
-          userId: user._id,
-        });
-      }
-    }
-
-    if (answerError && "data" in answerError) {
-      const errorMessage = answerError as any;
-      toast.error(errorMessage.data?.message || "Something went wrong");
-    }
-
-    if (error || answerError) {
-      if (error && "data" in error) {
-        const errorMessage = error as any;
-        toast.error(errorMessage.data.message || "Something went wrong");
-      }
-
-      if (reviewSuccess) {
-        setReview("");
-        setRating(1);
-        courseRefetch();
-        toast.success("Review added successfully");
-        socket.emit("notification", {
-          title: "New Review Received",
-          message: `You have a new question in ${data[activeVideo].title}`,
-          userId: user._id,
-        });
-      }
-
-      if (reviewError) {
-        if ("data" in reviewError) {
-          const errorMessage = reviewError as any;
-          toast.error(errorMessage.data.message || "Something went wrong");
-        } else {
-          toast.error("Unexpected error occurred");
-        }
-      }
-
-      if (replySuccess) {
-        setReply("");
-        courseRefetch();
-        toast.success("Reply added successfully");
-      }
-
-      if (replyError && "data" in replyError) {
-        const errorMessage = replyError as any;
-        toast.error(errorMessage.data.message);
-      }
-    }
-  }, [
-    isSuccess,
-    error,
-    answerSuccess,
-    answerError,
-    reviewSuccess,
-    reviewError,
-    replySuccess,
-    replyError,
-  ]);
-
-  const handleReviewSubmit = async () => {
-    if (review.trim().length === 0) {
-      toast.error("Review can't be empty");
-      return;
-    }
-
-    try {
-      await addReviewInCourse({ review, rating, courseId: id }).unwrap();
-      toast.success("Review submitted successfully!");
-    } catch (err) {
-      console.error("Review submission failed:", err);
-      toast.error("Failed to submit review. Please try again.");
-    }
-  };
-
-  const handleReviewReplySubmit = () => {
+  const handleReviewReplySubmit = (targetReviewId: string) => {
     if (replyCreationLoading) return;
-
-    if (!reply.trim()) {
-      toast.error("Reply can't be empty");
+    const trimmed = reply.trim();
+    if (!trimmed) {
+      toast.error("Reply can't be empty.");
       return;
     }
 
     addReplyInReview({
-      comment: reply,
+      comment: trimmed,
       courseId: id,
-      reviewId,
+      reviewId: targetReviewId,
     });
   };
 
+  // Question mutation feedback
+  useEffect(() => {
+    if (questionSuccess) {
+      setQuestion("");
+      refetch?.();
+      toast.success("Question added successfully.");
+      socket?.emit("notification", {
+        title: "New Question Received",
+        message: `You have a new question in ${activeLesson?.title || "a lesson"}`,
+        userId: user?._id,
+      });
+    }
+    if (questionError) {
+      toast.error(getErrorMessage(questionError));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questionSuccess, questionError]);
+
+  // Answer mutation feedback
+  useEffect(() => {
+    if (answerSuccess) {
+      const answeredId = lastAnsweredQuestionIdRef.current;
+      if (answeredId) {
+        setAnswersByQuestion((prev) => ({ ...prev, [answeredId]: "" }));
+        lastAnsweredQuestionIdRef.current = null;
+      }
+      refetch?.();
+      toast.success("Answer added successfully.");
+      if (user?.role !== "admin") {
+        socket?.emit("notification", {
+          title: "New Reply Received",
+          message: `You have a new question reply in ${activeLesson?.title || "a lesson"}`,
+          userId: user?._id,
+        });
+      }
+    }
+    if (answerError) {
+      toast.error(getErrorMessage(answerError));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answerSuccess, answerError]);
+
+  // Review mutation feedback
+  useEffect(() => {
+    if (reviewSuccess) {
+      setReview("");
+      setRating(0);
+      courseRefetch?.();
+      toast.success("Review added successfully.");
+      socket?.emit("notification", {
+        title: "New Review Received",
+        message: `You have a new review in ${activeLesson?.title || "a course"}`,
+        userId: user?._id,
+      });
+    }
+    if (reviewError) {
+      toast.error(getErrorMessage(reviewError));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewSuccess, reviewError]);
+
+  // Review reply mutation feedback
+  useEffect(() => {
+    if (replySuccess) {
+      setReply("");
+      setActiveReplyReviewId(null);
+      courseRefetch?.();
+      toast.success("Reply added successfully.");
+    }
+    if (replyError) {
+      toast.error(getErrorMessage(replyError));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replySuccess, replyError]);
+
+  const tabCounts: Record<(typeof TABS)[number], number | null> = {
+    Overview: null,
+    Resources: activeLesson?.links?.length ?? 0,
+    "Q&A": activeLesson?.questions?.length ?? 0,
+    Reviews: reviews.length,
+  };
+
+  if (totalLessons === 0) {
+    return (
+      <div className="w-full mx-auto px-4 sm:px-6 py-8">
+        <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-10 text-center">
+          <BookOpen className="w-6 h-6 mx-auto text-zinc-400 dark:text-zinc-600" />
+          <p className="mt-2 text-[11px] font-mono uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+            No Lesson Selected
+          </p>
+          <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+            Course videos and materials will appear here once published.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full  mx-auto px-4 sm:px-6 py-6">
-      <div className="rounded-2xl overflow-hidden shadow-lg shadow-black/5 dark:shadow-black/30 bg-white dark:bg-slate-900/60 ring-1 ring-slate-900/5 dark:ring-white/10">
+    <div className="w-full mx-auto px-4 sm:px-6 py-6 text-zinc-900 dark:text-zinc-100">
+      {/* Video Frame */}
+      <div className="border border-zinc-300 dark:border-zinc-800 bg-black overflow-hidden">
         <CoursePlayer
-          title={data[activeVideo]?.title}
-          videoUrl={data[activeVideo]?.videoUrl}
+          title={activeLesson?.title || ""}
+          videoUrl={activeLesson?.videoUrl || ""}
         />
       </div>
 
-      {/* Lesson navigation */}
-      <div className="w-full flex items-center justify-between gap-3 mt-4">
-        <button
-          type="button"
-          disabled={activeVideo === 0}
-          onClick={() =>
-            setActiveVideo(activeVideo === 0 ? 0 : activeVideo - 1)
-          }
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all
-            ${
-              activeVideo === 0
-                ? "cursor-not-allowed opacity-40 bg-slate-100 dark:bg-slate-800 text-slate-400"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95"
-            }`}
-        >
-          <AiOutlineArrowLeft className="text-base" />
-          <span className="hidden sm:inline">Prev Lesson</span>
-          <span className="sm:hidden">Prev</span>
-        </button>
+      {/* Lesson Navigation Control Bar */}
+      <div className="border border-t-0 border-zinc-300 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+          Lesson {padIndex(activeVideo)} / {String(totalLessons).padStart(2, "0")}
+        </span>
 
-        <button
-          type="button"
-          disabled={activeVideo === data.length - 1}
-          onClick={() =>
-            setActiveVideo(
-              activeVideo === data.length - 1 ? activeVideo : activeVideo + 1,
-            )
-          }
-          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all
-            ${
-              activeVideo === data.length - 1
-                ? "cursor-not-allowed opacity-40 bg-slate-100 dark:bg-slate-800 text-slate-400"
-                : "bg-red-500 text-white hover:bg-red-600 active:scale-95 shadow-sm shadow-red-500/30"
-            }`}
-        >
-          <span className="hidden sm:inline">Next Lesson</span>
-          <span className="sm:hidden">Next</span>
-          <AiOutlineArrowRight className="text-base" />
-        </button>
-      </div>
-
-      <h1 className="pt-6 text-xl sm:text-2xl md:text-[26px] font-semibold tracking-tight text-slate-900 dark:text-white">
-        {data[activeVideo]?.title}
-      </h1>
-
-      {/* Tabs */}
-      <div className="w-full mt-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 p-1.5 flex flex-wrap gap-1 sm:gap-0 sm:flex-nowrap ring-1 ring-slate-900/5 dark:ring-white/5">
-        {TABS.map((text, index) => (
+        <div className="flex items-center gap-2">
           <button
-            key={text}
             type="button"
-            onClick={() => setActiveBar(index)}
-            className={`flex-1 min-w-[45%] sm:min-w-0 text-center rounded-lg px-3 py-2.5 text-sm sm:text-[15px] font-medium transition-all duration-200
-              ${
-                activeBar === index
-                  ? "bg-white dark:bg-slate-900 text-red-500 shadow-sm"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-              }`}
+            disabled={isFirstLesson}
+            onClick={() => setActiveVideo(isFirstLesson ? 0 : activeVideo - 1)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border transition-colors ${
+              isFirstLesson
+                ? "cursor-not-allowed opacity-45 border-zinc-300 dark:border-zinc-800 bg-white/50 dark:bg-[#14171C] text-zinc-500"
+                : "cursor-pointer border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#14171C] text-zinc-800 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-zinc-200"
+            }`}
           >
-            {text}
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Prev Lesson</span>
+            <span className="sm:hidden">Prev</span>
           </button>
-        ))}
+
+          <button
+            type="button"
+            disabled={isLastLesson}
+            onClick={() =>
+              setActiveVideo(isLastLesson ? activeVideo : activeVideo + 1)
+            }
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border transition-colors ${
+              isLastLesson
+                ? "cursor-not-allowed opacity-45 border-zinc-300 dark:border-zinc-800 bg-white/50 dark:bg-[#14171C] text-zinc-500"
+                : "cursor-pointer border-emerald-800 dark:border-emerald-500 bg-emerald-800 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+            }`}
+          >
+            <span className="hidden sm:inline">Next Lesson</span>
+            <span className="sm:hidden">Next</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
-      {/* Overview */}
-      {activeBar === 0 && (
-        <p className="text-[15px] sm:text-[17px] leading-relaxed whitespace-pre-line mt-6 text-slate-700 dark:text-slate-300">
-          {data[activeVideo]?.description}
+      {/* Lesson Title Header */}
+      <div className="pt-5 pb-4">
+        <p className="text-[11px] font-mono uppercase tracking-widest text-emerald-800 dark:text-emerald-400">
+          {activeLesson?.videoSection?.trim() || "Current Lesson"}
         </p>
-      )}
+        <h1 className="mt-1 text-xl sm:text-2xl font-semibold tracking-tight leading-snug text-zinc-900 dark:text-zinc-100">
+          {activeLesson?.title || "Untitled Lesson"}
+        </h1>
+      </div>
 
-      {/* Resources */}
-      {activeBar === 1 && (
-        <div className="space-y-3 mt-6">
-          {data[activeVideo]?.links?.length ? (
-            data[activeVideo].links.map((item: any, index: number) => (
-              <a
-                key={index}
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 hover:border-blue-300 dark:hover:border-blue-500/50 hover:shadow-md transition-all duration-200 group"
-              >
-                <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-500/10 flex items-center justify-center">
-                  <FiFileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                </div>
-
-                <div className="flex flex-col min-w-0 flex-1">
-                  <span className="text-slate-900 dark:text-white font-semibold text-[15px] sm:text-base truncate">
-                    {item.title || "Untitled Resource"}
-                  </span>
-                  <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
-                    {item.url}
-                  </span>
-                </div>
-
-                <FiExternalLink className="hidden sm:block flex-shrink-0 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors" />
-
-                <span className="flex-shrink-0 text-[10px] font-semibold bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 px-2 py-1 rounded-full tracking-wide">
-                  LINK
-                </span>
-              </a>
-            ))
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-8">
-              No resources available for this lesson.
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Q&A */}
-      {activeBar === 2 && (
-        <div className="mt-6">
-          <div className="flex w-full items-start gap-3 sm:gap-4">
-            <Image
-              src={user.avatar?.url ?? ""}
-              width={44}
-              height={44}
-              alt="User Avatar"
-              className="rounded-full w-11 h-11 object-cover ring-2 ring-white dark:ring-slate-800 shadow-sm flex-shrink-0"
-            />
-            <textarea
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              rows={4}
-              placeholder="Write your question ..."
-              className="w-full resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 p-3 text-[15px] sm:text-base text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-red-400/50 focus:border-red-400 transition-all"
-            />
-          </div>
-          <div className="w-full flex justify-end mt-3">
+      {/* Tabs Bar */}
+      <div
+        role="tablist"
+        aria-label="Lesson details"
+        className="w-full grid grid-cols-2 sm:grid-cols-4 border border-zinc-300 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318]"
+      >
+        {TABS.map((label, index) => {
+          const isActive = activeBar === index;
+          const count = tabCounts[label];
+          return (
             <button
+              key={label}
               type="button"
-              disabled={questionCreationLoading}
-              onClick={handleQuestionSubmit}
-              className={`rounded-lg px-6 py-2.5 text-sm font-semibold text-white transition-all
-                ${
-                  questionCreationLoading
-                    ? "bg-red-300 cursor-not-allowed"
-                    : "bg-red-500 hover:bg-red-600 active:scale-95 shadow-sm shadow-red-500/30"
-                }`}
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveBar(index)}
+              className={`px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 border-zinc-300 dark:border-zinc-800 ${
+                index % 2 === 1 ? "border-l" : ""
+              } ${index >= 2 ? "border-t sm:border-t-0" : ""} ${
+                index > 0 ? "sm:border-l" : ""
+              } ${
+                isActive
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "text-zinc-700 dark:text-zinc-300 hover:bg-[#ECEAE3] dark:hover:bg-[#171A21]"
+              }`}
             >
-              {questionCreationLoading ? "Submitting..." : "Submit"}
+              <span>{label}</span>
+              {count !== null && (
+                <span className="font-mono text-[10px] opacity-75">
+                  ({count})
+                </span>
+              )}
             </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Content */}
+      <div className="mt-5">
+        {/* Overview */}
+        {activeBar === 0 && (
+          <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-5 sm:p-6">
+            <p className="text-[10px] font-mono uppercase tracking-widest text-emerald-800 dark:text-emerald-400">
+              Lesson Notes
+            </p>
+            {activeLesson?.description?.trim() ? (
+              <p className="mt-3 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line text-zinc-700 dark:text-zinc-300">
+                {activeLesson.description}
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                No written overview has been added for this lesson yet.
+              </p>
+            )}
           </div>
+        )}
 
-          <div className="w-full h-px bg-slate-200 dark:bg-slate-700/60 my-6" />
+        {/* Resources */}
+        {activeBar === 1 && (
+          <div className="space-y-2.5">
+            {activeLesson?.links?.length ? (
+              activeLesson.links.map((item, index) => (
+                <a
+                  key={`${item.url}-${index}`}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center gap-3 px-4 py-3 border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] hover:border-zinc-900 dark:hover:border-zinc-300 transition-colors"
+                >
+                  <span className="w-9 h-9 shrink-0 border border-zinc-300 dark:border-zinc-700 bg-[#F4F3EF] dark:bg-[#111318] flex items-center justify-center text-emerald-800 dark:text-emerald-400">
+                    <FileText className="w-4 h-4" />
+                  </span>
 
-          <CommentReply
-            data={data}
-            activeVideo={activeVideo}
-            answer={answer}
-            setAnswer={setAnswer}
-            handleAnswerSubmit={handleAnswerSubmit}
-            user={user}
-            setQuestionId={setQuestionId}
-            answerCreationLoading={answerCreationLoading}
-          />
-        </div>
-      )}
-
-      {/* Reviews */}
-      {activeBar === 3 && (
-        <div className="w-full mt-6">
-          {!isReviewExists && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 p-4 sm:p-5">
-              <div className="flex w-full items-start gap-3 sm:gap-4">
-                <Image
-                  src={
-                    user.avatar?.url ??
-                    "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                  }
-                  width={44}
-                  height={44}
-                  alt="User Avatar"
-                  className="w-11 h-11 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-sm flex-shrink-0"
-                />
-                <div className="w-full">
-                  <h5 className="text-base sm:text-lg font-medium text-slate-900 dark:text-white">
-                    Give a Rating <span className="text-red-500">*</span>
-                  </h5>
-                  <div className="flex w-full py-2">
-                    {[1, 2, 3, 4, 5].map((i) =>
-                      rating >= i ? (
-                        <AiFillStar
-                          key={i}
-                          className="mr-1 cursor-pointer transition-transform hover:scale-110"
-                          color="rgb(246,186,0)"
-                          size={24}
-                          onClick={() => setRating(i)}
-                        />
-                      ) : (
-                        <AiOutlineStar
-                          key={i}
-                          className="mr-1 cursor-pointer transition-transform hover:scale-110"
-                          color="rgb(246,186,0)"
-                          size={24}
-                          onClick={() => setRating(i)}
-                        />
-                      ),
-                    )}
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 truncate group-hover:underline underline-offset-4">
+                      {item.title || "Untitled Resource"}
+                    </span>
+                    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 truncate">
+                      {item.url}
+                    </span>
                   </div>
-                  <textarea
-                    value={review}
-                    onChange={(e) => setReview(e.target.value)}
-                    rows={4}
-                    placeholder="Write your comment ..."
-                    className="w-full resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 p-3 text-[15px] sm:text-base text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-red-400/50 focus:border-red-400 transition-all"
-                  />
-                </div>
+
+                  <span className="hidden sm:inline-block shrink-0 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider border border-zinc-300 dark:border-zinc-700 bg-[#F4F3EF] dark:bg-[#111318] text-zinc-600 dark:text-zinc-400">
+                    Link
+                  </span>
+
+                  <ExternalLink className="w-4 h-4 shrink-0 text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors" />
+                </a>
+              ))
+            ) : (
+              <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-8 text-center">
+                <FileText className="w-5 h-5 mx-auto text-zinc-400 dark:text-zinc-600" />
+                <p className="mt-2 text-[11px] font-mono uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+                  No Resources
+                </p>
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                  No downloadable files or external links are attached to this
+                  lesson.
+                </p>
               </div>
-              <div className="w-full flex justify-end mt-3">
+            )}
+          </div>
+        )}
+
+        {/* Q&A */}
+        {activeBar === 2 && (
+          <div className="space-y-5">
+            {/* Composer */}
+            <div className="border border-zinc-300 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] p-4 sm:p-5">
+              <p className="text-[10px] font-mono uppercase tracking-widest text-emerald-800 dark:text-emerald-400 mb-3">
+                Ask a Question
+              </p>
+              <div className="flex items-start gap-3">
+                <UserAvatar url={user?.avatar?.url} name={user?.name} />
+                <textarea
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  rows={3}
+                  placeholder="Write your question about this lesson..."
+                  className="w-full resize-none border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#14171C] p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-zinc-900 dark:focus:border-zinc-100 transition-colors"
+                />
+              </div>
+              <div className="mt-3 flex justify-end">
                 <button
                   type="button"
-                  disabled={reviewCreationLoading}
-                  onClick={handleReviewSubmit}
-                  className={`rounded-lg px-6 py-2.5 text-sm font-semibold text-white transition-all
-                    ${
-                      reviewCreationLoading
-                        ? "bg-red-300 cursor-not-allowed"
-                        : "bg-red-500 hover:bg-red-600 active:scale-95 shadow-sm shadow-red-500/30"
-                    }`}
+                  disabled={questionCreationLoading}
+                  onClick={handleQuestionSubmit}
+                  className={`px-4 py-2 text-xs font-medium border transition-colors ${
+                    questionCreationLoading
+                      ? "cursor-not-allowed opacity-60 border-zinc-300 dark:border-zinc-700 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                      : "cursor-pointer border-emerald-800 dark:border-emerald-500 bg-emerald-800 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                  }`}
                 >
-                  {reviewCreationLoading ? "Submitting..." : "Submit"}
+                  {questionCreationLoading ? "Submitting..." : "Post Question"}
                 </button>
               </div>
             </div>
-          )}
 
-          <div className="w-full h-px bg-slate-200 dark:bg-slate-700/60 my-6" />
+            {/* Thread List */}
+            <CommentReply
+              questions={activeLesson?.questions || []}
+              answersByQuestion={answersByQuestion}
+              setAnswersByQuestion={setAnswersByQuestion}
+              handleAnswerSubmit={handleAnswerSubmit}
+              answerCreationLoading={answerCreationLoading}
+            />
+          </div>
+        )}
 
-          <div className="w-full space-y-6">
-            {course?.reviews && course.reviews.length === 0 && (
-              <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-8">
-                No reviews yet. Be the first to share your thoughts.
-              </p>
+        {/* Reviews */}
+        {activeBar === 3 && (
+          <div className="space-y-5">
+            {!isReviewExists && (
+              <div className="border border-zinc-300 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] p-4 sm:p-5">
+                <p className="text-[10px] font-mono uppercase tracking-widest text-emerald-800 dark:text-emerald-400 mb-3">
+                  Rate This Course
+                </p>
+                <div className="flex items-start gap-3">
+                  <UserAvatar url={user?.avatar?.url} name={user?.name} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 flex-wrap mb-3">
+                      <div
+                        className="flex items-center gap-1"
+                        role="radiogroup"
+                        aria-label="Course star rating"
+                      >
+                        {[1, 2, 3, 4, 5].map((value) => {
+                          const filled = rating >= value;
+                          return (
+                            <button
+                              key={value}
+                              type="button"
+                              aria-label={`Rate ${value} out of 5`}
+                              aria-checked={rating === value}
+                              role="radio"
+                              onClick={() => setRating(value)}
+                              className="p-0.5 cursor-pointer"
+                            >
+                              <Star
+                                className={`w-5 h-5 transition-colors ${
+                                  filled
+                                    ? "fill-amber-500 text-amber-500"
+                                    : "text-zinc-400 dark:text-zinc-600 hover:text-amber-500"
+                                }`}
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <span className="text-[11px] font-mono text-zinc-600 dark:text-zinc-400">
+                        {rating > 0 ? `${rating} / 5` : "Select rating"}
+                      </span>
+                    </div>
+
+                    <textarea
+                      value={review}
+                      onChange={(e) => setReview(e.target.value)}
+                      rows={3}
+                      placeholder="Share your feedback on this course..."
+                      className="w-full resize-none border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#14171C] p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-zinc-900 dark:focus:border-zinc-100 transition-colors"
+                    />
+                  </div>
+                </div>
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    disabled={reviewCreationLoading}
+                    onClick={handleReviewSubmit}
+                    className={`px-4 py-2 text-xs font-medium border transition-colors ${
+                      reviewCreationLoading
+                        ? "cursor-not-allowed opacity-60 border-zinc-300 dark:border-zinc-700 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                        : "cursor-pointer border-emerald-800 dark:border-emerald-500 bg-emerald-800 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                    }`}
+                  >
+                    {reviewCreationLoading ? "Submitting..." : "Submit Review"}
+                  </button>
+                </div>
+              </div>
             )}
 
-            {course?.reviews &&
-              [...course.reviews].reverse().map((item: any, index: number) => (
-                <div
-                  key={index}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 p-4 sm:p-5"
-                >
-                  <div className="w-full flex gap-3">
-                    <Image
-                      src={
-                        item.user?.avatar?.url ??
-                        "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                      }
-                      width={44}
-                      height={44}
-                      alt="User Avatar"
-                      className="w-11 h-11 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-sm flex-shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <h1 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white">
-                        {item.user?.name}
-                      </h1>
-                      <Ratings rating={item.rating} />
-                      <p className="text-[15px] text-slate-700 dark:text-slate-300 mt-1">
-                        {item.comment}
-                      </p>
-                      <small className="text-slate-400 dark:text-[#ffffff83]">
-                        {format(item.createdAt)}
-                      </small>
-                    </div>
-                  </div>
+            {/* Reviews Summary Strip */}
+            {reviews.length > 0 && (
+              <div className="border border-zinc-300 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] px-4 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  {reviews.length}{" "}
+                  {reviews.length === 1 ? "Student Review" : "Student Reviews"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-900 dark:text-zinc-100">
+                  <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                  {averageRating} / 5.0
+                </span>
+              </div>
+            )}
 
-                  {user?.role === "admin" && (
-                    <button
-                      type="button"
-                      className="ml-14 mt-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                      onClick={() => {
-                        setIsReviewReply(true);
-                        setReviewId(item._id);
-                      }}
+            {/* Reviews List */}
+            {sortedReviews.length === 0 ? (
+              <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-8 text-center">
+                <Star className="w-5 h-5 mx-auto text-zinc-400 dark:text-zinc-600" />
+                <p className="mt-2 text-[11px] font-mono uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+                  No Reviews Yet
+                </p>
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                  Be the first student to rate and review this course.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {sortedReviews.map((item, index) => {
+                  const isReplyingHere = activeReplyReviewId === item._id;
+                  return (
+                    <article
+                      key={item._id || index}
+                      className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-4 sm:p-5"
                     >
-                      Add Reply
-                    </button>
-                  )}
-
-                  {item.commentReplies.map((i: any, index: number) => (
-                    <div
-                      key={index}
-                      className="w-full flex gap-3 ml-6 sm:ml-14 mt-4"
-                    >
-                      <Image
-                        src={
-                          i.user.avatar?.url ??
-                          "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                        }
-                        width={40}
-                        height={40}
-                        alt="User Avatar"
-                        className="w-10 h-10 rounded-full object-cover flex-shrink-0"
-                      />
-                      <div className="min-w-0 flex-1 rounded-lg bg-slate-50 dark:bg-slate-900/40 px-3 py-2">
-                        <h5 className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {i.user.name}
-                        </h5>
-                        <p className="text-sm text-slate-700 dark:text-slate-300">
-                          {i.comment}
-                        </p>
-                        <small className="text-slate-400 dark:text-[#ffffff83]">
-                          {format(i.createdAt)}
-                        </small>
+                      <div className="flex items-start gap-3">
+                        <UserAvatar
+                          url={item.user?.avatar?.url}
+                          name={item.user?.name}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+                              {item.user?.name || "Student"}
+                            </h3>
+                            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                              {formatRelativeTime(item.createdAt)}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Ratings rating={item.rating} />
+                            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                              {Number(item.rating || 0).toFixed(1)}
+                            </span>
+                          </div>
+                          {item.comment && (
+                            <p className="mt-2 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-line">
+                              {item.comment}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
 
-                  {isReviewReply && (
-                    <div className="w-full flex relative mt-3 ml-6 sm:ml-14">
-                      <input
-                        type="text"
-                        placeholder="Enter your reply ..."
-                        value={reply}
-                        onChange={(e) => setReply(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 pr-20 text-sm outline-none focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all"
-                      />
-                      <button
-                        type="button"
-                        className="absolute right-1 top-1 bottom-1 px-3 text-xs font-semibold bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-                        onClick={handleReviewReplySubmit}
-                      >
-                        Submit
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                      {/* Admin reply toggle */}
+                      {user?.role === "admin" && (
+                        <div className="mt-3 pl-[52px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isReplyingHere) {
+                                setActiveReplyReviewId(null);
+                                setReply("");
+                              } else {
+                                setActiveReplyReviewId(item._id);
+                                setReply("");
+                              }
+                            }}
+                            className="text-[11px] font-mono uppercase tracking-wider text-emerald-800 dark:text-emerald-400 hover:underline underline-offset-4 cursor-pointer"
+                          >
+                            {isReplyingHere ? "Cancel Reply" : "Add Reply"}
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Existing review replies */}
+                      {item.commentReplies && item.commentReplies.length > 0 && (
+                        <div className="mt-4 ml-4 sm:ml-[52px] pl-4 border-l-2 border-zinc-300 dark:border-zinc-700 space-y-2.5">
+                          {item.commentReplies.map((replyItem, rIdx) => (
+                            <div
+                              key={replyItem._id || rIdx}
+                              className="border border-zinc-200 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] p-3 flex items-start gap-2.5"
+                            >
+                              <UserAvatar
+                                url={replyItem.user?.avatar?.url}
+                                name={replyItem.user?.name}
+                                size="sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                                      {replyItem.user?.name || "Instructor"}
+                                    </span>
+                                    {replyItem.user?.role === "admin" && (
+                                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                                    )}
+                                  </div>
+                                  <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+                                    {formatRelativeTime(replyItem.createdAt)}
+                                  </span>
+                                </div>
+                                <p className="mt-1 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                                  {replyItem.comment}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Active admin reply composer */}
+                      {isReplyingHere && (
+                        <div className="mt-3 ml-4 sm:ml-[52px] flex items-stretch gap-2">
+                          <input
+                            type="text"
+                            placeholder="Write your reply..."
+                            value={reply}
+                            onChange={(e) => setReply(e.target.value)}
+                            className="flex-1 min-w-0 px-3 py-2 text-xs bg-white dark:bg-[#14171C] border border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-zinc-100 outline-none transition-colors"
+                          />
+                          <button
+                            type="button"
+                            disabled={replyCreationLoading || !reply.trim()}
+                            onClick={() => handleReviewReplySubmit(item._id)}
+                            className={`px-3.5 py-2 text-xs font-medium border shrink-0 transition-colors ${
+                              replyCreationLoading || !reply.trim()
+                                ? "cursor-not-allowed opacity-50 border-zinc-300 dark:border-zinc-700 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                                : "cursor-pointer border-zinc-900 dark:border-zinc-100 bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+                            }`}
+                          >
+                            {replyCreationLoading ? "Sending..." : "Reply"}
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
 
-const CommentReply = ({
-  data,
-  activeVideo,
-  answer,
-  setAnswer,
+interface CommentReplyProps {
+  questions: QuestionItem[];
+  answersByQuestion: Record<string, string>;
+  setAnswersByQuestion: React.Dispatch<
+    React.SetStateAction<Record<string, string>>
+  >;
+  handleAnswerSubmit: (questionId: string) => void;
+  answerCreationLoading: boolean;
+}
+
+const CommentReply: FC<CommentReplyProps> = ({
+  questions,
+  answersByQuestion,
+  setAnswersByQuestion,
   handleAnswerSubmit,
-  user,
-  setQuestionId,
   answerCreationLoading,
-}: any) => {
-  return (
-    <div className="w-full space-y-5">
-      {data[activeVideo]?.questions?.length ? (
-        data[activeVideo].questions.map((item: any, index: number) => (
-          <CommentItem
-            key={index}
-            data={data}
-            activeVideo={activeVideo}
-            item={item}
-            index={index}
-            answer={answer}
-            setAnswer={setAnswer}
-            setQuestionId={setQuestionId}
-            handleAnswerSubmit={handleAnswerSubmit}
-            answerCreationLoading={answerCreationLoading}
-          />
-        ))
-      ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-8">
-          No questions yet. Ask the first one above.
+}) => {
+  if (!questions.length) {
+    return (
+      <div className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-8 text-center">
+        <MessageSquare className="w-5 h-5 mx-auto text-zinc-400 dark:text-zinc-600" />
+        <p className="mt-2 text-[11px] font-mono uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+          No Questions Yet
         </p>
-      )}
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+          Ask the first question above to start a discussion for this lesson.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {questions.map((item, index) => (
+        <CommentItem
+          key={item._id || index}
+          item={item}
+          answerValue={answersByQuestion[item._id] || ""}
+          onAnswerChange={(value) =>
+            setAnswersByQuestion((prev) => ({ ...prev, [item._id]: value }))
+          }
+          onAnswerSubmit={() => handleAnswerSubmit(item._id)}
+          answerCreationLoading={answerCreationLoading}
+        />
+      ))}
     </div>
   );
 };
 
-const CommentItem = ({
-  data,
-  activeVideo,
+interface CommentItemProps {
+  item: QuestionItem;
+  answerValue: string;
+  onAnswerChange: (value: string) => void;
+  onAnswerSubmit: () => void;
+  answerCreationLoading: boolean;
+}
+
+const CommentItem: FC<CommentItemProps> = ({
   item,
-  answer,
-  setAnswer,
-  setQuestionId,
-  handleAnswerSubmit,
+  answerValue,
+  onAnswerChange,
+  onAnswerSubmit,
   answerCreationLoading,
-}: any) => {
+}) => {
   const [replyActive, setReplyActive] = useState(false);
+  const replyCount = item?.questionReplies?.length ?? 0;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/40 p-4 sm:p-5">
-      <div className="flex gap-3">
-        <div className="flex-shrink-0">
-          {item?.user?.avatar?.url ? (
-            <Image
-              src={item.user.avatar.url}
-              width={44}
-              height={44}
-              alt="User avatar"
-              className="w-11 h-11 rounded-full object-cover ring-2 ring-white dark:ring-slate-800 shadow-sm"
-            />
-          ) : (
-            <div className="w-11 h-11 bg-slate-600 rounded-full flex items-center justify-center">
-              <h1 className="uppercase text-sm font-semibold text-white">
-                {item?.user?.name?.slice(0, 2) ?? "NA"}
-              </h1>
-            </div>
-          )}
-        </div>
-
+    <article className="border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <UserAvatar url={item?.user?.avatar?.url} name={item?.user?.name} />
         <div className="min-w-0 flex-1">
-          <h5 className="text-[15px] sm:text-base font-semibold text-slate-900 dark:text-white">
-            {item?.user.name}
-          </h5>
-          <p className="text-[15px] text-slate-700 dark:text-slate-300 mt-0.5">
-            {item?.question || "No question data available at the moment."}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+              {item?.user?.name || "Student"}
+            </h3>
+            <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+              {formatRelativeTime(item?.createdAt)}
+            </span>
+          </div>
+          <p className="mt-1.5 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-line">
+            {item?.question || "No question text available."}
           </p>
-          <small className="text-slate-400 dark:text-[#ffffff83]">
-            {item.createdAt ? format(item.createdAt) : ""}
-          </small>
         </div>
       </div>
 
-      <div className="w-full flex items-center gap-1.5 mt-3 ml-14">
+      {/* Replies toggle bar */}
+      <div className="mt-3 pt-2.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
         <button
           type="button"
-          className="text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-          onClick={() => {
-            setReplyActive(!replyActive);
-            setQuestionId(item?._id);
-          }}
+          onClick={() => setReplyActive((prev) => !prev)}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-emerald-800 dark:hover:text-emerald-400 transition-colors cursor-pointer"
         >
-          {!replyActive
-            ? item?.questionReplies?.length !== 0
-              ? "All Replies"
-              : "Add Reply"
-            : "Hide Replies"}
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>
+            {replyActive
+              ? "Hide Replies"
+              : replyCount > 0
+                ? "View Replies"
+                : "Add Reply"}
+          </span>
+          <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+            ({replyCount})
+          </span>
         </button>
-
-        <BiMessage
-          size={16}
-          className="ml-1 text-slate-400 dark:text-slate-500"
-        />
-        <span className="text-sm text-slate-400 dark:text-slate-500">
-          {item?.questionReplies?.length ?? 0}
-        </span>
       </div>
 
+      {/* Expanded replies + reply input */}
       {replyActive && (
-        <div className="mt-4 space-y-4">
-          {item?.questionReplies?.map((reply: any, index: number) => (
+        <div className="mt-4 ml-3 sm:ml-6 pl-4 border-l-2 border-zinc-300 dark:border-zinc-700 space-y-2.5">
+          {item?.questionReplies?.map((replyItem, index) => (
             <div
-              key={index}
-              className="w-full flex gap-3 ml-6 sm:ml-14 text-slate-800 dark:text-white"
+              key={replyItem._id || index}
+              className="border border-zinc-200 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] p-3 flex items-start gap-2.5"
             >
-              <Image
-                src={
-                  reply?.user?.avatar?.url ??
-                  "https://res.cloudinary.com/dshp9jnuy/image/upload/v1665822253/avatars/nrxsg8sd9iy10bbsoenn.png"
-                }
-                width={40}
-                height={40}
-                alt="User avatar"
-                className="w-10 h-10 rounded-full object-cover flex-shrink-0"
+              <UserAvatar
+                url={replyItem?.user?.avatar?.url}
+                name={replyItem?.user?.name}
+                size="sm"
               />
-              <div className="min-w-0 flex-1 rounded-lg bg-slate-50 dark:bg-slate-900/40 px-3 py-2">
-                <h5 className="text-sm font-semibold flex items-center gap-1">
-                  {reply?.user?.name ?? "Anonymous"}
-                  {reply?.user?.role === "admin" && (
-                    <VscVerifiedFilled className="text-[#00a2ff]" />
-                  )}
-                </h5>
-                <p className="text-sm">{reply?.answer ?? "No comment provided."}</p>
-                <small className="text-slate-400 dark:text-[#ffffff83]">
-                  {reply?.createdAt ? format(reply.createdAt, "en") : "Just now"}
-                </small>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {replyItem?.user?.name || "Anonymous"}
+                    </span>
+                    {replyItem?.user?.role === "admin" && (
+                      <>
+                        <BadgeCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                        <span className="px-1.5 py-0.5 text-[9px] font-mono uppercase tracking-wider bg-emerald-900 text-white border border-emerald-700">
+                          Staff
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+                    {formatRelativeTime(replyItem?.createdAt) || "Just now"}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+                  {replyItem?.answer || "No reply provided."}
+                </p>
               </div>
             </div>
           ))}
 
-          <div className="w-full flex relative ml-6 sm:ml-14">
+          <div className="pt-1 flex items-stretch gap-2">
             <input
               type="text"
-              placeholder="Enter your reply ..."
-              value={answer}
-              onChange={(e: any) => setAnswer(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 pr-24 text-sm outline-none focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all"
+              placeholder="Write a reply..."
+              value={answerValue}
+              onChange={(e) => onAnswerChange(e.target.value)}
+              className="flex-1 min-w-0 px-3 py-2 text-xs bg-white dark:bg-[#14171C] border border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-zinc-100 outline-none transition-colors"
             />
             <button
               type="button"
-              className="absolute right-1 top-1 bottom-1 px-3 text-xs font-semibold text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              onClick={handleAnswerSubmit}
-              disabled={answerCreationLoading || answer === ""}
+              disabled={answerCreationLoading || !answerValue.trim()}
+              onClick={onAnswerSubmit}
+              className={`px-3.5 py-2 text-xs font-medium border shrink-0 transition-colors ${
+                answerCreationLoading || !answerValue.trim()
+                  ? "cursor-not-allowed opacity-50 border-zinc-300 dark:border-zinc-700 bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                  : "cursor-pointer border-zinc-900 dark:border-zinc-100 bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+              }`}
             >
-              {answerCreationLoading ? "Submitting..." : "Submit"}
+              {answerCreationLoading ? "Sending..." : "Reply"}
             </button>
           </div>
         </div>
       )}
-    </div>
+    </article>
   );
 };
 

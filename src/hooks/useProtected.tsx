@@ -8,5 +8,5 @@ interface ProtectedProps {
 export default function Protected({ children }: ProtectedProps) {
   const isAuthenticated = userAuth();
 
-  return isAuthenticated ? children : redirect("/");
+  return isAuthenticated ? children : redirect("/auth/login");
 }

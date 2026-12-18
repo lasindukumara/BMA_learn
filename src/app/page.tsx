@@ -22,16 +22,20 @@ const Page: FC = () => {
         title="Learn|Brightminds Academy"
         description="Welcome to Brightminds Academy, your gateway to knowledge and innovation."
         keywords="Brightminds, Academy, Education, Learning, Courses, Reviews, FAQ, Growth Path sri lanka, Academy, Brightminds Academy, Brightminds Academy Sri Lanka, Brightminds Academy Courses, Brightminds Academy Reviews, Brightminds Academy FAQ, Brightminds Academy Growth Path"
-      />
-      <Header
-        open={open}
-        setOpen={setOpen}
-        activeItem={activeItem}
-        setRoute={setRoute}
-        route={route}
-      />
-      <Hero />
-      <Courses />
+      /> <div className="h-screen">
+        <Header
+          open={open}
+          setOpen={setOpen}
+          activeItem={activeItem}
+          setRoute={setRoute}
+          route={route}
+        />
+
+
+
+      </div>
+      {/* <Hero />
+      <Courses /> */}
       <Footer />
     </div>
   );

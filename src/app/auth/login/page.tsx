@@ -112,7 +112,7 @@ const LoginPage = () => {
           <div className="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
             New to the platform?{" "}
             <Link
-              href="/signup"
+              href="/auth/signup"
               className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:text-emerald-800 dark:hover:text-emerald-400"
             >
               Create a student account
