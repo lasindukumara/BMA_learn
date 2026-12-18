@@ -55,6 +55,42 @@ const SideBarProfile: FC<Props> = ({
         </div>
       </div>
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
       {/* Navigation Items */}
       <div className="py-2">
         {/* Change Password */}
