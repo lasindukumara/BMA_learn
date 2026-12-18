@@ -495,7 +495,7 @@ const MyCoursesContent = () => {
 const MyCoursesPage = () => {
   return (
     <>
-      <Header activeItem={1} />
+      <Header activeItem={2} />
       <Suspense
         fallback={
           <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D0F12] flex items-center justify-center text-xs font-mono uppercase tracking-widest text-zinc-500">

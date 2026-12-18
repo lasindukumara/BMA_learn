@@ -17,7 +17,7 @@ export default function PagesLayout({
 }) {
   return (
     <>
-      <Protected> {children} <Footer />
+      <Protected>       {children} <Footer />
       </Protected>
 
 
