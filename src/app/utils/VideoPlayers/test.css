@@ -1,0 +1,67 @@
+.yt-embed-holder {
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 16.6/9;
+  pointer-events: none;
+}
+
+.yt-embed-holder iframe {
+  width: 600%;
+  height: 100%;
+  margin-left: -250%;
+}
+
+/* Make sure the iframe itself doesn't accept pointer events
+(keeps the embed inert) while the external button controls playback. */
+.yt-embed-holder {
+  pointer-events: none;
+}
+
+
+/* target screens 360px wide or smaller */
+@media screen and (max-width: 360px) {
+  /* Scale down the entire control bar padding */
+  .plyr__controls {
+    padding: 6px !important;
+    gap: 4px !important;
+  }
+
+  /* Make the control buttons and icons smaller */
+  .plyr__controls .plyr__control svg {
+    width: 14px !important;
+    height: 14px !important;
+  }
+
+  .plyr__controls .plyr__control {
+    padding: 4px !important;
+  }
+
+  /* Adjust time displays so they don't crowd the bar */
+  .plyr__time {
+    font-size: 11px !important;
+  }
+
+  /* Shrink the big play button in the center if you use it */
+  .plyr__control--overlaid svg {
+    width: 32px !important;
+    height: 32px !important;
+  }
+}
+
+/* Target the specific wrapper you defined in your component */
+@media screen and (max-width: 360px) {
+  .yt-embed-holder {
+    /* Shrink controls padding and gap */
+    --plyr-control-padding: 4px !important;
+    --plyr-control-spacing: 4px !important;
+    
+    /* Shrink standard controls icon size (default is usually 18px) */
+    --plyr-control-icon-size: 14px !important;
+    
+    /* Shrink the large overlay center play button (default is usually 40px) */
+    --plyr-video-control-icon-size: 30px !important;
+    
+    /* Reduce font size for time displays */
+    --plyr-font-size-time: 11px !important;
+  }
+}
