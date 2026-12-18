@@ -18,7 +18,7 @@ import {
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 import { useGetUsersAllCoursesQuery } from "@/redux/features/courses/coursesApi";
-import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
+import { useGetHeroDataQuery } from "@/redux/features/layout/layout";
 
 interface CourseItem {
   _id: string;
@@ -48,7 +48,7 @@ const CoursesCatalogContent = () => {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const initialQuery = searchParams.get("title") || "";
+  const initialQuery = searchParams?.get("title") || "";
 
   const { user } = useSelector((state: any) => state.auth);
   const { data: coursesResponse, isLoading } = useGetUsersAllCoursesQuery(
@@ -93,7 +93,7 @@ const CoursesCatalogContent = () => {
 
   // Sync URL ?title= parameter with category or search input
   useEffect(() => {
-    const param = searchParams.get("title");
+    const param = searchParams?.get("title");
     if (!param) return;
 
     const normalized = normalizeSlug(param);
@@ -179,7 +179,7 @@ const CoursesCatalogContent = () => {
 
   const handleCategorySelect = (category: string) => {
     setSelectedCategory(category);
-    if (searchParams.get("title")) {
+    if (pathname && searchParams?.get("title")) {
       router.replace(pathname, { scroll: false });
     }
   };
@@ -189,7 +189,7 @@ const CoursesCatalogContent = () => {
     setSearchQuery("");
     setScope("all");
     setSortBy("newest");
-    if (searchParams.get("title")) {
+    if (pathname && searchParams?.get("title")) {
       router.replace(pathname, { scroll: false });
     }
   };
