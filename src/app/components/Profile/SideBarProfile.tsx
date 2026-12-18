@@ -44,22 +44,18 @@ const ACCOUNT_ITEMS: NavItem[] = [
   },
 ];
 
-const ADMIN_LINKS = [
-  {
-    id: 6,
-    label: "Admin Dashboard",
-    href: "/Admin/Dashboard",
-    Icon: ShieldCheck,
-  },
-  {
-    id: 7,
-    label: "Super Admin Dashboard",
-    href: "/superadmin/Dashboard",
-    Icon: Shield,
-  },
-];
-
-const SideBarProfile: FC<Props> = ({
+const ADMIN_LINKS = [{
+  id: 6,
+  label: "Admin Dashboard",
+  href: "/Admin/Dashboard",
+  Icon: ShieldCheck,
+}, {
+  id: 7,
+  label: "Super Admin Dashboard",
+  href: "/superadmin/Dashboard",
+  Icon: Shield,
+}];
+  const SideBarProfile: FC<Props> = ({
   user,
   active,
   avatar,

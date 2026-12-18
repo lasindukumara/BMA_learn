@@ -29,7 +29,7 @@ const Page: FC = () => {
   const user = useSelector((state: RootState) => state?.auth?.user ?? null);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF9F6] dark:bg-[#0D0F12] text-zinc-900 dark:text-zinc-100">
+    <div className=" flex flex-col bg-[#FAF9F6] dark:bg-[#0D0F12] text-zinc-900 dark:text-zinc-100">
 
       <Heading
         title={user?.name ? `${user.name} | Profile` : "Profile"}
