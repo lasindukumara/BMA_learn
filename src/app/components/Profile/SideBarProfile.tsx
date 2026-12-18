@@ -134,7 +134,7 @@ const SideBarProfile: FC<Props> = ({
             {currentUser?.name || "Guest"}
           </p>
         </div>
-      </div>
+      </button>
 
       {/* Primary Account Tabs */}
       <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
