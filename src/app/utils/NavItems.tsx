@@ -2,14 +2,14 @@ import Link from "next/link";
 import React from "react";
 
 export const navItemsData = [
-  {
-    name: "Home",
-    url: "/",
-  },
-  {
-    name: "Dashboard",
-    url: "/Dashboard",
-  },
+  // {
+  //   name: "Home",
+  //   url: "/",
+  // },
+  // {
+  //   name: "Dashboard",
+  //   url: "/Dashboard",
+  // },
   {
     name: "Courses",
     url: "/Courses",

@@ -1,26 +1,27 @@
-import { FC, memo, useState } from "react";
+"use client";
+
+import React, { FC, memo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import Ratings from "../../../app/utils/Ratings";
-import { AiOutlineUnorderedList } from "react-icons/ai";
 import {
-  CoursePrice,
-  formatCoursePrice,
-  getCoursePricing,
-} from "@/app/utils/coursePricing";
+  BookOpen,
+  CheckCircle2,
+  PlayCircle,
+  Star,
+  Users,
+} from "lucide-react";
 
 interface Course {
   _id: string;
-  name: string;
+  name?: string;
+  categories?: string;
+  level?: string;
   thumbnail?: {
-    url: string;
+    url?: string;
   };
-  ratings: number;
-  purchased: number;
-  price: number | CoursePrice;
-  monthlyPlan?: boolean;
-  estimatedPrice?: number;
-  courseData?: any[];
+  ratings?: number;
+  purchased?: number;
+  courseData?: unknown[];
 }
 
 type Props = {
@@ -28,69 +29,103 @@ type Props = {
   isProfile?: boolean;
 };
 
-const CourseCard: FC<Props> = memo(({ item, isProfile }) => {
-  const [imageError, setImageError] = useState(false);
-  const pricing = getCoursePricing(item);
-  
-  // Safe fallbacks for data
-  const courseName = item.name || "Untitled Course";
+const CourseCard: FC<Props> = memo(({ item }) => {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  const courseName = item.name?.trim() || "Untitled Course";
+  const categoryLabel = item.categories?.trim() || "General";
   const lectureCount = item.courseData?.length ?? 0;
   const studentCount = item.purchased ?? 0;
-  const thumbnailUrl = imageError ? "/default-thumbnail.jpg" : (item.thumbnail?.url || "/default-thumbnail.jpg");
+  const formattedRating =
+    typeof item.ratings === "number" ? item.ratings.toFixed(1) : "0.0";
+
+  const thumbnailUrl = item.thumbnail?.url?.trim() || "";
+  const hasValidThumbnail = Boolean(thumbnailUrl && failedUrl !== thumbnailUrl);
 
   return (
     <Link
-      href={!isProfile ? `/course/${item._id}` : `/course-access/${item._id}`}
-      aria-label={`Go to ${courseName}`}
-      className="block w-full max-w-sm mx-auto"
+      href={`/Course/${item._id}`}
+      aria-label={`Continue ${courseName}`}
+      className="group block h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 dark:focus-visible:ring-emerald-400"
     >
-      <article className="w-full min-h-[35vh] bg-white dark:bg-slate-600 bg-opacity-90 dark:bg-opacity-30 backdrop-blur-md border border-gray-200 dark:border-white/10 shadow-lg rounded-lg overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-xl focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-opacity-50">
-        <div className="relative overflow-hidden">
-          <Image
-            src={thumbnailUrl}
-            width={500}
-            height={300}
-            className="w-full h-48 object-cover rounded-t transition-transform duration-300 hover:scale-105"
-            alt={`${courseName} thumbnail`}
-            loading="lazy"
-            onError={() => setImageError(true)}
-            priority={false}
-          />
+      <article className="h-full w-full border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C] hover:border-zinc-900 dark:hover:border-zinc-300 transition-colors flex flex-col">
+        {/* Thumbnail Frame */}
+        <div className="relative aspect-video w-full bg-[#F4F3EF] dark:bg-[#111318] border-b border-zinc-300 dark:border-zinc-800 overflow-hidden">
+          {hasValidThumbnail ? (
+            <Image
+              src={thumbnailUrl}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover"
+              alt={`${courseName} thumbnail`}
+              loading="lazy"
+              onError={() => setFailedUrl(thumbnailUrl)}
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center text-zinc-400 dark:text-zinc-600 gap-1.5">
+              <BookOpen className="w-6 h-6" aria-hidden="true" />
+              <span className="text-[10px] font-mono uppercase tracking-wider">
+                Course Module
+              </span>
+            </div>
+          )}
+
+          {/* Top Left Level Tag */}
+          {item.level && (
+            <span className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-[#FAF9F6]/95 dark:bg-[#0D0F12]/95 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700">
+              {item.level}
+            </span>
+          )}
+
+          {/* Top Right Enrolled Badge */}
+          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-emerald-900 text-white border border-emerald-700 inline-flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+            Enrolled
+          </span>
         </div>
 
-        <div className="p-4 space-y-3">
-          <h2 className="font-semibold text-lg text-gray-900 dark:text-white mb-2 line-clamp-2 min-h-[3.5rem]">
-            {courseName}
-          </h2>
-
-          <div className="flex items-center justify-between mb-2">
-            <Ratings rating={item.ratings} />
-            {!isProfile && studentCount > 0 && (
-              <span className="text-sm text-gray-700 dark:text-gray-300 hidden sm:inline">
-                {studentCount.toLocaleString()} Student{studentCount !== 1 ? 's' : ''}
+        {/* Card Body */}
+        <div className="p-4 flex-1 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+              <span className="uppercase tracking-wider text-emerald-800 dark:text-emerald-400 truncate">
+                {categoryLabel}
               </span>
-            )}
+              <span className="inline-flex items-center gap-1 text-zinc-700 dark:text-zinc-300 shrink-0">
+                <Star
+                  className="w-3 h-3 fill-amber-500 text-amber-500"
+                  aria-hidden="true"
+                />
+                {formattedRating}
+              </span>
+            </div>
+
+            <h2 className="mt-2 text-base font-semibold tracking-tight leading-snug line-clamp-2 text-zinc-900 dark:text-zinc-100 group-hover:underline underline-offset-4">
+              {courseName}
+            </h2>
+
+            <div className="mt-3 flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+              <span className="inline-flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {lectureCount} {lectureCount === 1 ? "Lecture" : "Lectures"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                {studentCount.toLocaleString()} Enrolled
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <div className="flex items-baseline space-x-2">
-              <span className="text-base font-medium text-gray-900 dark:text-white">
-                {pricing.amount === 0
-                  ? "Free"
-                  : `${formatCoursePrice(pricing.amount, pricing.currency)}${pricing.monthlyPlan ? " / month" : ""}`}
-              </span>
-              {pricing.estimatedPrice !== undefined &&
-                pricing.estimatedPrice > pricing.amount && (
-                <span className="text-sm line-through text-gray-500 dark:text-gray-300">
-                  {formatCoursePrice(pricing.estimatedPrice, pricing.currency)}
-                </span>
-              )}
-            </div>
+          {/* Footer Access Status & Action */}
+          <div className="mt-4 pt-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
+              Active Access
+            </span>
 
-            <div className="flex items-center space-x-2 text-sm text-gray-800 dark:text-white">
-              <AiOutlineUnorderedList size={18} aria-hidden="true" />
-              <span>{lectureCount} Lecture{lectureCount !== 1 ? 's' : ''}</span>
-            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-800 text-white group-hover:bg-emerald-700 dark:bg-emerald-500 dark:text-zinc-950 dark:group-hover:bg-emerald-400 transition-colors">
+              <PlayCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Continue</span>
+            </span>
           </div>
         </div>
       </article>
@@ -98,6 +133,6 @@ const CourseCard: FC<Props> = memo(({ item, isProfile }) => {
   );
 });
 
-CourseCard.displayName = 'CourseCard';
+CourseCard.displayName = "CourseCard";
 
 export default CourseCard;
