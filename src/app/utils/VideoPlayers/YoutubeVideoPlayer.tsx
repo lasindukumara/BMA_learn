@@ -8,6 +8,7 @@ import {
   FaVolumeMute,
   FaVolumeDown,
   FaExpand,
+  FaCompress,
   FaSpinner,
   FaCog,
 } from "react-icons/fa";
@@ -62,6 +63,11 @@ const formatTime = (seconds: number): string => {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
+const getFullscreenElement = () => {
+  const d = document as any;
+  return d.fullscreenElement || d.webkitFullscreenElement || null;
+};
+
 const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   videoId = "Ayu4H2O9DVQ",
   width = 1280,
@@ -76,6 +82,10 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
   const [showControls, setShowControls] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+
+  const isFullscreen = isNativeFullscreen || isPseudoFullscreen;
 
   const playerRef = useRef<YTPlayer | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -167,6 +177,7 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
           iv_load_policy: 3,
           disablekb: 1,
           enablejsapi: 1,
+          playsinline: 1,
           origin: window.location.origin,
         },
         events: {
@@ -209,11 +220,38 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     };
   }, [initializePlayer, stopTimeUpdate]);
 
+  // Sync fullscreen state (covers Esc key / browser UI exits)
+  useEffect(() => {
+    const onChange = () =>
+      setIsNativeFullscreen(getFullscreenElement() === containerRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+
+  // Esc + scroll lock for CSS fallback fullscreen
+  useEffect(() => {
+    if (!isPseudoFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsPseudoFullscreen(false);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isPseudoFullscreen]);
+
   // Close the speed menu on outside click
   useEffect(() => {
     if (!showSpeedMenu) return;
 
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (
         speedMenuRef.current &&
         !speedMenuRef.current.contains(event.target as Node)
@@ -223,7 +261,11 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
   }, [showSpeedMenu]);
 
   const resetControlsTimeout = useCallback((delay: number) => {
@@ -297,7 +339,10 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     if (!playerRef.current || !playerReady || duration <= 0) return;
     try {
       const rect = event.currentTarget.getBoundingClientRect();
-      const percentage = (event.clientX - rect.left) / rect.width;
+      const percentage = Math.min(
+        1,
+        Math.max(0, (event.clientX - rect.left) / rect.width)
+      );
       const newTime = percentage * duration;
       playerRef.current.seekTo(newTime);
       setCurrentTime(newTime);
@@ -317,46 +362,73 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
     }
   };
 
-  const openFullscreen = () => {
+  const toggleFullscreen = () => {
     const element = containerRef.current as any;
+    const doc = document as any;
     if (!element) return;
-    if (element.requestFullscreen) element.requestFullscreen();
-    else if (element.webkitRequestFullscreen) element.webkitRequestFullscreen();
-    else if (element.msRequestFullscreen) element.msRequestFullscreen();
+
+    // Exit
+    if (getFullscreenElement()) {
+      (doc.exitFullscreen || doc.webkitExitFullscreen)?.call(doc);
+      return;
+    }
+    if (isPseudoFullscreen) {
+      setIsPseudoFullscreen(false);
+      return;
+    }
+
+    // Enter (CSS fallback for browsers without element fullscreen, e.g. iPhone Safari)
+    const request = element.requestFullscreen || element.webkitRequestFullscreen;
+    if (request) {
+      Promise.resolve(request.call(element)).catch(() =>
+        setIsPseudoFullscreen(true)
+      );
+    } else {
+      setIsPseudoFullscreen(true);
+    }
   };
 
   const progressPercentage = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const controlBtn =
+    "hover:bg-white hover:bg-opacity-20 text-white rounded p-1.5 sm:p-2 transition-all duration-200";
+  const iconSm = "w-4 h-4 sm:w-5 sm:h-5";
 
   return (
-    <div className="w-full  mx-auto">
+    <div className="w-full mx-auto">
       <div
         ref={containerRef}
-        className="relative w-full bg-black rounded-lg overflow-hidden shadow-2xl"
-        style={{ paddingTop: `${(height / width) * 100}%` }}
+        className={`relative w-full bg-black overflow-hidden shadow-2xl ${
+          isFullscreen ? "h-full" : "rounded-lg"
+        } ${isPseudoFullscreen ? "fixed inset-0 z-[9999] h-[100dvh]" : ""}`}
+        style={isFullscreen ? undefined : { aspectRatio: `${width} / ${height}` }}
         onDoubleClick={(e) => {
           const target = e.target as HTMLElement;
           if (!target.closest(".control-area")) {
             e.stopPropagation();
-            openFullscreen();
+            toggleFullscreen();
           }
         }}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onMouseMove={handleMouseMove}
+        onTouchStart={handleMouseMove}
         onClick={(e) => {
           const target = e.target as HTMLElement;
           if (!target.closest(".control-area")) togglePlayPause();
         }}
       >
-        <div ref={playerElementRef} className="absolute top-0 left-0 w-full h-full" />
+        <div ref={playerElementRef} className="absolute inset-0 w-full h-full" />
 
         {!isPlaying && playerReady && (
-          <div className="absolute inset-0 flex items-center justify-center z-30">
+          <div className="absolute inset-0 flex items-center justify-center z-30 pointer-events-none">
             <button
-              onClick={togglePlayPause}
-              className="bg-black bg-opacity-60 hover:bg-opacity-80 rounded-full p-6 max-[350px]:p-3 transition-all duration-200 transform hover:scale-110"
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePlayPause();
+              }}
+              className="pointer-events-auto bg-black bg-opacity-60 hover:bg-opacity-80 rounded-full p-4 sm:p-6 transition-all duration-200 hover:scale-110"
             >
-              <FaPlay className="w-12 h-12 max-[350px]:w-6 max-[350px]:h-6 text-white" />
+              <FaPlay className="w-8 h-8 sm:w-12 sm:h-12 text-white" />
             </button>
           </div>
         )}
@@ -366,43 +438,35 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
             showControls || !isPlaying ? "opacity-100" : "opacity-0"
           }`}
         >
-          <div
-            className="absolute inset-0 z-10"
-            onClick={togglePlayPause}
-            style={{
-              clipPath:
-                "polygon(0% 0%, 100% 0%, 100% calc(100% - 80px), 0% calc(100% - 80px))",
-            }}
-          />
-
-          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black to-transparent p-4 control-area">
-            <div className="mb-4">
-              <div
-                className="w-full h-1 bg-gray-600 bg-opacity-50 rounded cursor-pointer group"
-                onClick={handleSeek}
-              >
+          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2 pb-2 pt-6 sm:p-4 control-area">
+            {/* Progress */}
+            <div
+              className="w-full py-2 cursor-pointer group mb-1 sm:mb-2"
+              onClick={handleSeek}
+            >
+              <div className="w-full h-1 bg-gray-600 bg-opacity-50 rounded group-hover:h-1.5 transition-all">
                 <div
-                  className="h-full bg-red-600 rounded transition-all duration-100 relative group-hover:h-1.5"
+                  className="h-full bg-red-600 rounded transition-all duration-100 relative"
                   style={{ width: `${progressPercentage}%` }}
                 >
-                  <div className="absolute right-0 top-1/2 transform -translate-y-1/2 w-3 h-3 bg-red-600 rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-red-600 rounded-full opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3 max-[350px]:gap-1">
+            <div className="flex items-center justify-between gap-1 sm:gap-3">
+              <div className="flex items-center gap-0.5 sm:gap-3 min-w-0">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     togglePlayPause();
                   }}
-                  className="hover:bg-white text-white hover:text-black hover:bg-opacity-20 rounded p-2 max-[350px]:p-1 transition-all duration-200"
+                  className={controlBtn}
                 >
                   {isPlaying ? (
-                    <FaPause className="w-7 h-7 max-[350px]:w-4 max-[350px]:h-4" />
+                    <FaPause className="w-5 h-5 sm:w-7 sm:h-7" />
                   ) : (
-                    <FaPlay className="w-7 h-7 max-[350px]:w-4 max-[350px]:h-4" />
+                    <FaPlay className="w-5 h-5 sm:w-7 sm:h-7" />
                   )}
                 </button>
 
@@ -411,25 +475,25 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
                     e.stopPropagation();
                     restartVideo();
                   }}
-                  className="hover:bg-white text-white hover:text-black hover:bg-opacity-20 rounded p-2 max-[350px]:p-1 transition-all duration-200"
+                  className={controlBtn}
                 >
-                  <FaRedo className="w-5 h-5 max-[350px]:w-3 max-[350px]:h-3" />
+                  <FaRedo className={iconSm} />
                 </button>
 
-                <div className="flex items-center gap-2 max-[350px]:gap-1 group">
+                <div className="flex items-center gap-1 sm:gap-2">
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleMute();
                     }}
-                    className="hover:bg-white text-white hover:text-black hover:bg-opacity-20 rounded p-2 max-[350px]:p-1 transition-all duration-200"
+                    className={controlBtn}
                   >
                     {isMuted ? (
-                      <FaVolumeMute className="w-5 h-5 max-[350px]:w-3 max-[350px]:h-3" />
+                      <FaVolumeMute className={iconSm} />
                     ) : volume > 50 ? (
-                      <FaVolumeUp className="w-5 h-5 max-[350px]:w-3 max-[350px]:h-3" />
+                      <FaVolumeUp className={iconSm} />
                     ) : (
-                      <FaVolumeDown className="w-5 h-5 max-[350px]:w-3 max-[350px]:h-3" />
+                      <FaVolumeDown className={iconSm} />
                     )}
                   </button>
 
@@ -440,32 +504,32 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
                     value={isMuted ? 0 : volume}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => handleVolumeChange(parseInt(e.target.value, 10))}
-                    className="w-20 max-[350px]:w-10 h-1 bg-gray-600 bg-opacity-50 rounded-lg appearance-none cursor-pointer volume-slider"
+                    className="hidden sm:block w-16 md:w-20 h-1 bg-gray-600 bg-opacity-50 rounded-lg appearance-none cursor-pointer volume-slider"
                   />
                 </div>
 
-                <div className="text-white text-sm max-[350px]:text-[10px] font-mono ml-2 max-[350px]:ml-1">
+                <div className="text-white text-[11px] sm:text-sm font-mono ml-1 sm:ml-2 whitespace-nowrap">
                   {formatTime(currentTime)} / {formatTime(duration)}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 max-[350px]:gap-0.5">
+              <div className="flex items-center gap-0.5 sm:gap-2 shrink-0">
                 <div className="relative" ref={speedMenuRef}>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       setShowSpeedMenu((prev) => !prev);
                     }}
-                    className="hover:bg-white hover:bg-opacity-20 rounded p-2 max-[350px]:p-1 transition-all duration-200 flex items-center gap-1"
+                    className={`${controlBtn} flex items-center gap-1`}
                   >
-                    <FaCog className="w-4 h-4 max-[350px]:w-3 max-[350px]:h-3 text-white" />
-                    <span className="text-white text-sm max-[350px]:text-[10px] font-medium">
+                    <FaCog className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span className="text-xs sm:text-sm font-medium">
                       {playbackRate}x
                     </span>
                   </button>
 
                   {showSpeedMenu && (
-                    <div className="absolute bottom-full right-0 mb-2 bg-black bg-opacity-90 rounded p-2 min-w-[80px] max-[350px]:min-w-[60px] z-50">
+                    <div className="absolute bottom-full right-0 mb-2 bg-black bg-opacity-90 rounded p-1 sm:p-2 min-w-[64px] sm:min-w-[80px] max-h-[40vh] overflow-y-auto z-50">
                       {PLAYBACK_RATES.map((speed) => (
                         <button
                           key={speed}
@@ -473,7 +537,7 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
                             e.stopPropagation();
                             changePlaybackRate(speed);
                           }}
-                          className={`block w-full text-left px-3 py-1 max-[350px]:px-2 max-[350px]:py-0.5 text-sm max-[350px]:text-[10px] rounded transition-colors ${
+                          className={`block w-full text-left px-2 py-1 sm:px-3 text-xs sm:text-sm rounded transition-colors ${
                             playbackRate === speed
                               ? "bg-red-600 text-white"
                               : "text-gray-300 hover:bg-gray-700 hover:text-white"
@@ -489,11 +553,17 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    openFullscreen();
+                    toggleFullscreen();
                   }}
-                  className="hover:bg-white hover:bg-opacity-20 rounded p-2 max-[350px]:p-1 transition-all duration-200"
+                  className={controlBtn}
+                  aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                  title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
                 >
-                  <FaExpand className="w-5 h-5 max-[350px]:w-3 max-[350px]:h-3 text-white" />
+                  {isFullscreen ? (
+                    <FaCompress className={iconSm} />
+                  ) : (
+                    <FaExpand className={iconSm} />
+                  )}
                 </button>
               </div>
             </div>
@@ -501,8 +571,8 @@ const YouTubePlayer: React.FC<YouTubePlayerProps> = ({
         </div>
 
         {!playerReady && (
-          <div className="absolute inset-0 flex items-center justify-center z-20 bg-black bg-opacity-50">
-            <FaSpinner className="animate-spin h-12 w-12 text-white" />
+          <div className="absolute inset-0 flex items-center justify-center z-40 bg-black bg-opacity-50">
+            <FaSpinner className="animate-spin h-8 w-8 sm:h-12 sm:w-12 text-white" />
           </div>
         )}
       </div>
