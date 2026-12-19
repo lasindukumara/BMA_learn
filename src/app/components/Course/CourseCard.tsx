@@ -99,11 +99,6 @@ const CourseCard: FC<Props> = memo(({ item }) => {
                 {formattedRating}
               </span>
             </div>
-
-            <h2 className="mt-2 text-base font-semibold tracking-tight leading-snug line-clamp-2 text-zinc-900 dark:text-zinc-100 group-hover:underline underline-offset-4">
-              {courseName}
-            </h2>
-
             <div className="mt-3 flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
               <span className="inline-flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -114,6 +109,11 @@ const CourseCard: FC<Props> = memo(({ item }) => {
                 {studentCount.toLocaleString()} Enrolled
               </span>
             </div>
+            <h2 className="mt-2 text-base font-semibold tracking-tight leading-snug line-clamp-2 text-zinc-900 dark:text-zinc-100 group-hover:underline underline-offset-4">
+              {courseName}
+            </h2>
+
+
           </div>
 
           {/* Footer Access Status & Action */}

@@ -505,7 +505,7 @@ const MyCoursesPage = () => {
       >
         <MyCoursesContent />
       </Suspense>
-      <Footer />
+
     </>
   );
 };
