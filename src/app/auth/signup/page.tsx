@@ -16,6 +16,11 @@ import {
   BookOpen,
   CheckCircle2,
   Loader2,
+  User,
+  Mail,
+  Lock,
+  Check,
+  AlertCircle,
 } from "lucide-react";
 import {
   useRegisterMutation,
@@ -178,26 +183,34 @@ const SignupPage = () => {
     formik;
 
   return (
-    <main className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D0F12] text-zinc-900 dark:text-zinc-100 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-[#14171C]">
-        {/* Left Academic Editorial Column */}
-        <aside className="lg:col-span-5 p-8 sm:p-10 border-b lg:border-b-0 lg:border-r border-zinc-300 dark:border-zinc-800 bg-[#F4F3EF] dark:bg-[#111318] flex flex-col justify-between">
+    <main className="relative min-h-screen w-full overflow-x-hidden bg-zinc-50 dark:bg-[#090B0E] text-zinc-900 dark:text-zinc-100 flex items-center justify-center px-4 py-8 sm:py-12">
+      {/* Subtle Ambient Accent */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-[42rem] rounded-full bg-emerald-500/10 dark:bg-emerald-500/5 blur-3xl" />
+      </div>
+
+      <div className="relative w-full max-w-5xl rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#12151B] shadow-xl shadow-zinc-900/5 dark:shadow-black/30 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        {/* Left Academic Editorial Column (Moves below form on mobile) */}
+        <aside className="order-2 lg:order-1 lg:col-span-5 p-6 sm:p-10 bg-zinc-100/70 dark:bg-[#0E1116] border-t lg:border-t-0 lg:border-r border-zinc-200/80 dark:border-zinc-800/80 flex flex-col justify-between">
           <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight uppercase text-zinc-900 dark:text-zinc-100"
+              className="hidden lg:inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 group"
             >
-              <span className="w-8 h-8 border border-zinc-900 dark:border-zinc-200 flex items-center justify-center">
+              <span className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20 transition-transform group-hover:scale-105">
                 <BookOpen className="w-4 h-4" />
               </span>
-              BrightMinds Academy
+              <span>BrightMinds Academy</span>
             </Link>
 
-            <div className="mt-10">
-              <p className="text-xs font-mono uppercase tracking-widest text-emerald-800 dark:text-emerald-400">
+            <div className="lg:mt-10">
+              <span className="inline-flex items-center rounded-full bg-emerald-500/10 dark:bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600/20 dark:ring-emerald-400/20">
                 Student Enrollment
-              </p>
-              <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight leading-snug">
+              </span>
+              <h1 className="mt-4 text-2xl sm:text-3xl font-semibold tracking-tight leading-snug text-zinc-900 dark:text-zinc-50">
                 Structured learning built for academic rigor.
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -206,142 +219,224 @@ const SignupPage = () => {
               </p>
             </div>
 
-            <ul className="mt-8 space-y-3.5 text-sm text-zinc-700 dark:text-zinc-300 border-t border-zinc-300 dark:border-zinc-800 pt-6">
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            <ul className="mt-7 space-y-3.5 text-sm text-zinc-700 dark:text-zinc-300 border-t border-zinc-200/80 dark:border-zinc-800/80 pt-6">
+              <li className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </span>
                 <span>Self-paced modules and structured lecture notes</span>
               </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              <li className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </span>
                 <span>Progress tracking and diagnostic evaluations</span>
               </li>
-              <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              <li className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </span>
                 <span>Verified institutional email protection</span>
               </li>
             </ul>
           </div>
 
-          <div className="mt-10 pt-6 border-t border-zinc-300 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="mt-8 pt-6 border-t border-zinc-200/80 dark:border-zinc-800/80 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
             Already enrolled?{" "}
             <Link
-              href="/login"
-              className="font-medium text-zinc-900 dark:text-zinc-100 underline underline-offset-4 hover:text-emerald-800 dark:hover:text-emerald-400"
+              href="/auth/login"
+              className="font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 underline underline-offset-4 transition-colors"
             >
               Sign in to your portal
             </Link>
           </div>
         </aside>
 
-        {/* Right Form Column */}
-        <section className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
+        {/* Right Form Column (First on mobile) */}
+        <section className="order-1 lg:order-2 lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
+          {/* Mobile Brand Header */}
+          <div className="flex items-center justify-between mb-6 lg:hidden">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100"
+            >
+              <span className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20">
+                <BookOpen className="w-4 h-4" />
+              </span>
+              <span>BrightMinds Academy</span>
+            </Link>
+            <Link
+              href="/auth/login"
+              className="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-4"
+            >
+              Sign in
+            </Link>
+          </div>
+
           {/* Step Progress Bar */}
-          <div className="flex items-center gap-3 pb-6 mb-8 border-b border-zinc-200 dark:border-zinc-800 text-xs font-mono uppercase tracking-wider">
-            <span
-              className={`inline-flex items-center gap-2 ${
+          <nav
+            aria-label="Registration progress"
+            className="flex items-center gap-3 pb-6 mb-7 border-b border-zinc-200/80 dark:border-zinc-800/80"
+          >
+            <div
+              className={`inline-flex items-center gap-2.5 text-xs font-medium transition-colors ${
                 step === "register"
-                  ? "text-zinc-900 dark:text-zinc-100 font-semibold"
+                  ? "text-zinc-900 dark:text-zinc-100"
                   : "text-emerald-700 dark:text-emerald-400"
               }`}
             >
-              <span className="w-5 h-5 border border-current flex items-center justify-center text-[11px]">
-                1
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold transition-colors ${
+                  step === "register"
+                    ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/25"
+                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                }`}
+              >
+                {step === "verify" ? <Check className="w-3.5 h-3.5" /> : "1"}
               </span>
-              Account Details
-            </span>
-            <span className="h-px flex-1 bg-zinc-300 dark:bg-zinc-800" />
-            <span
-              className={`inline-flex items-center gap-2 ${
+              <span>Account Details</span>
+            </div>
+
+            <div className="h-0.5 flex-1 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+              <div
+                className={`h-full bg-emerald-600 transition-all duration-300 ${
+                  step === "verify" ? "w-full" : "w-0"
+                }`}
+              />
+            </div>
+
+            <div
+              className={`inline-flex items-center gap-2.5 text-xs font-medium transition-colors ${
                 step === "verify"
-                  ? "text-zinc-900 dark:text-zinc-100 font-semibold"
-                  : "text-zinc-400 dark:text-zinc-600"
+                  ? "text-zinc-900 dark:text-zinc-100"
+                  : "text-zinc-400 dark:text-zinc-500"
               }`}
             >
-              <span className="w-5 h-5 border border-current flex items-center justify-center text-[11px]">
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold transition-colors ${
+                  step === "verify"
+                    ? "bg-emerald-600 text-white shadow-sm shadow-emerald-600/25"
+                    : "border border-zinc-300 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400"
+                }`}
+              >
                 2
               </span>
-              Verification
-            </span>
-          </div>
+              <span>Verification</span>
+            </div>
+          </nav>
 
           {step === "register" ? (
             <div>
               <div className="mb-6">
-                <h2 className="text-xl font-semibold tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
                   Create your account
                 </h2>
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
                   Enter your details below to register for a student profile.
                 </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                {/* Full Name */}
                 <div>
                   <label
                     htmlFor="name"
-                    className="block text-xs font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5"
+                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                   >
                     Full Name
                   </label>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="e.g. A.H.K. Lasindu Kumara"
-                    value={values.name}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    className={`w-full px-3.5 py-2.5 text-sm bg-transparent border outline-none transition-colors ${
-                      errors.name && touched.name
-                        ? "border-red-600 dark:border-red-500"
-                        : "border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-zinc-100"
-                    }`}
-                  />
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400 dark:text-zinc-500">
+                      <User className="w-4 h-4" />
+                    </span>
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="e.g. A.H.K. Lasindu Kumara"
+                      value={values.name}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      aria-invalid={Boolean(errors.name && touched.name)}
+                      aria-describedby={
+                        errors.name && touched.name ? "name-error" : undefined
+                      }
+                      className={`w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-zinc-50/50 dark:bg-zinc-900/50 border outline-none transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-500 ${
+                        errors.name && touched.name
+                          ? "border-red-500 focus:ring-2 focus:ring-red-500/20"
+                          : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 focus:bg-white dark:focus:bg-zinc-900 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                      }`}
+                    />
+                  </div>
                   {errors.name && touched.name && (
-                    <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+                    <p
+                      id="name-error"
+                      className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       {errors.name}
                     </p>
                   )}
                 </div>
 
+                {/* Email Address */}
                 <div>
                   <label
                     htmlFor="email"
-                    className="block text-xs font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5"
+                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                   >
                     Email Address
                   </label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="student@domain.edu.lk"
-                    value={values.email}
-                    onChange={handleChange}
-                    onBlur={handleBlur}
-                    className={`w-full px-3.5 py-2.5 text-sm bg-transparent border outline-none transition-colors ${
-                      errors.email && touched.email
-                        ? "border-red-600 dark:border-red-500"
-                        : "border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-zinc-100"
-                    }`}
-                  />
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400 dark:text-zinc-500">
+                      <Mail className="w-4 h-4" />
+                    </span>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="student@domain.edu.lk"
+                      value={values.email}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      aria-invalid={Boolean(errors.email && touched.email)}
+                      aria-describedby={
+                        errors.email && touched.email
+                          ? "email-error"
+                          : undefined
+                      }
+                      className={`w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl bg-zinc-50/50 dark:bg-zinc-900/50 border outline-none transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-500 ${
+                        errors.email && touched.email
+                          ? "border-red-500 focus:ring-2 focus:ring-red-500/20"
+                          : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 focus:bg-white dark:focus:bg-zinc-900 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                      }`}
+                    />
+                  </div>
                   {errors.email && touched.email && (
-                    <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+                    <p
+                      id="email-error"
+                      className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       {errors.email}
                     </p>
                   )}
                 </div>
 
+                {/* Password */}
                 <div>
                   <label
                     htmlFor="password"
-                    className="block text-xs font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-1.5"
+                    className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5"
                   >
                     Password
                   </label>
                   <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400 dark:text-zinc-500">
+                      <Lock className="w-4 h-4" />
+                    </span>
                     <input
                       id="password"
                       name="password"
@@ -351,10 +446,18 @@ const SignupPage = () => {
                       value={values.password}
                       onChange={handleChange}
                       onBlur={handleBlur}
-                      className={`w-full px-3.5 py-2.5 pr-10 text-sm bg-transparent border outline-none transition-colors ${
+                      aria-invalid={Boolean(
                         errors.password && touched.password
-                          ? "border-red-600 dark:border-red-500"
-                          : "border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-zinc-100"
+                      )}
+                      aria-describedby={
+                        errors.password && touched.password
+                          ? "password-error"
+                          : undefined
+                      }
+                      className={`w-full pl-10 pr-11 py-2.5 text-sm rounded-xl bg-zinc-50/50 dark:bg-zinc-900/50 border outline-none transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-500 ${
+                        errors.password && touched.password
+                          ? "border-red-500 focus:ring-2 focus:ring-red-500/20"
+                          : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 focus:bg-white dark:focus:bg-zinc-900 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                       }`}
                     />
                     <button
@@ -363,7 +466,7 @@ const SignupPage = () => {
                       aria-label={
                         showPassword ? "Hide password" : "Show password"
                       }
-                      className="absolute inset-y-0 right-0 px-3 flex items-center text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+                      className="absolute inset-y-0 right-0 px-3.5 flex items-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors focus:outline-none focus-visible:text-emerald-600 cursor-pointer"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -373,16 +476,21 @@ const SignupPage = () => {
                     </button>
                   </div>
                   {errors.password && touched.password && (
-                    <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
+                    <p
+                      id="password-error"
+                      className="mt-1.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       {errors.password}
                     </p>
                   )}
                 </div>
 
+                {/* Primary CTA */}
                 <button
                   type="submit"
                   disabled={isRegistering}
-                  className="w-full py-2.5 px-4 text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full mt-2 py-2.5 px-4 text-sm font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.99] shadow-sm shadow-emerald-600/20 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:ring-offset-2 dark:focus:ring-offset-[#12151B] disabled:opacity-60 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isRegistering ? (
                     <>
@@ -398,16 +506,16 @@ const SignupPage = () => {
                 </button>
               </form>
 
-              <div className="my-6 flex items-center gap-3 text-xs text-zinc-400 uppercase tracking-wider">
+              <div className="my-6 flex items-center gap-3 text-xs text-zinc-400 dark:text-zinc-500">
                 <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-                Or register with
+                <span>Or register with</span>
                 <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  className="py-2.5 px-3 text-xs font-medium border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className="py-2.5 px-3 text-xs font-medium rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -431,7 +539,7 @@ const SignupPage = () => {
                 </button>
                 <button
                   type="button"
-                  className="py-2.5 px-3 text-xs font-medium border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className="py-2.5 px-3 text-xs font-medium rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-zinc-400/30 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -454,33 +562,32 @@ const SignupPage = () => {
                   setOtp(Array(6).fill(""));
                   setOtpError(false);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 mb-6 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 mb-6 px-2.5 py-1.5 -ml-2.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Edit registration details
               </button>
 
-              <div className="flex items-start gap-3.5 mb-6">
-                <div className="w-10 h-10 border border-emerald-700 dark:border-emerald-500 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="flex items-start gap-4 mb-7">
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/10 dark:bg-emerald-400/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-600/20 dark:ring-emerald-400/20 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="text-xl font-semibold tracking-tight">
+                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
                     Verify your email address
                   </h2>
-                  <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                  <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
                     Enter the 6-digit activation code sent to{" "}
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                    <span className="inline-block font-medium text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800/90 px-2 py-0.5 rounded-md break-all">
                       {values.email}
                     </span>
-                    .
                   </p>
                 </div>
               </div>
 
               <form onSubmit={handleVerifySubmit} className="space-y-6">
                 <div>
-                  <label className="block text-xs font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300 mb-2.5">
+                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-3">
                     6-Digit Verification Code
                   </label>
                   <div className="grid grid-cols-6 gap-2 sm:gap-3">
@@ -499,16 +606,23 @@ const SignupPage = () => {
                         onKeyDown={(e) => handleOtpKeyDown(index, e)}
                         onPaste={handleOtpPaste}
                         aria-label={`Verification digit ${index + 1}`}
-                        className={`h-12 sm:h-14 text-center font-mono text-lg font-semibold bg-transparent border outline-none transition-colors ${
+                        aria-invalid={otpError}
+                        className={`h-12 sm:h-14 w-full text-center font-mono text-lg sm:text-xl font-semibold rounded-xl border outline-none transition-all ${
                           otpError
-                            ? "border-red-600 dark:border-red-500 text-red-600"
-                            : "border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-zinc-100"
+                            ? "border-red-500 bg-red-50/40 dark:bg-red-950/20 text-red-600 dark:text-red-400 focus:ring-2 focus:ring-red-500/20"
+                            : digit
+                            ? "border-emerald-600/60 dark:border-emerald-500/60 bg-emerald-50/30 dark:bg-emerald-950/20 text-zinc-900 dark:text-zinc-100 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                            : "border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 text-zinc-900 dark:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 focus:bg-white dark:focus:bg-zinc-900 focus:border-emerald-600 dark:focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                         }`}
                       />
                     ))}
                   </div>
                   {otpError && (
-                    <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                    <p
+                      role="alert"
+                      className="mt-2.5 flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       Please check the code and try again.
                     </p>
                   )}
@@ -517,7 +631,7 @@ const SignupPage = () => {
                 <button
                   type="submit"
                   disabled={isActivating}
-                  className="w-full py-2.5 px-4 text-sm font-medium bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.99] shadow-sm shadow-emerald-600/20 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:ring-offset-2 dark:focus:ring-offset-[#12151B] disabled:opacity-60 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isActivating ? (
                     <>
@@ -525,7 +639,10 @@ const SignupPage = () => {
                       Verifying Code...
                     </>
                   ) : (
-                    "Verify & Activate Account"
+                    <>
+                      Verify & Activate Account
+                      <ArrowRight className="w-4 h-4" />
+                    </>
                   )}
                 </button>
               </form>

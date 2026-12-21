@@ -80,6 +80,30 @@ export const authApi = apiSlice.injectEndpoints({
         }
       },
     }),
+forgotPassword: builder.mutation<
+  { success: boolean; message: string },
+  { email: string }
+>({
+  query: ({ email }) => ({
+    url: "forgot-password",
+    method: "POST",
+    body: { email },
+    credentials: "include" as const,
+  }),
+}),
+
+resetPassword: builder.mutation<
+  { success: boolean; message: string },
+  { token: string; password: string }
+>({
+  query: ({ token, password }) => ({
+    url: "reset-password",
+    method: "POST",
+    body: { token, password },
+    credentials: "include" as const,
+  }),
+}),
+
     logOut: builder.query<any, void>({
       query: () => ({
         url: "logout",
@@ -118,6 +142,8 @@ export const {
   useActivationMutation,
   useLoginMutation,
   useSocialAuthMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
   useLogOutQuery,
   useLogOut2Mutation,
 } = authApi;
